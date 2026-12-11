@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { usePreferences } from "../preferences";
+import styles from "./budget.module.css";
 
 const VIETNAMESE: Record<string, string> = {
   "Find a trip that fits": "Tìm chuyến đi phù hợp",
@@ -15,10 +16,8 @@ const VIETNAMESE: Record<string, string> = {
   "Within Vietnam": "Trong nước",
   International: "Quốc tế",
   "Departing from": "Điểm khởi hành",
-  Required: "Bắt buộc",
   "Select a departure city": "Chọn điểm khởi hành",
   Destinations: "Điểm đến",
-  Optional: "Không bắt buộc",
   "Select places you’d like to visit, or leave blank to explore all.":
     "Chọn điểm muốn đến hoặc để trống để xem tất cả.",
   "Loading destinations…": "Đang tải điểm đến…",
@@ -34,8 +33,14 @@ const VIETNAMESE: Record<string, string> = {
   Infants: "Trẻ nhỏ",
   "Under 5": "Dưới 5 tuổi",
   "Total group budget": "Ngân sách cả đoàn",
-  "The total for everyone, in Vietnamese đồng.":
-    "Tổng ngân sách cho cả đoàn, tính bằng đồng Việt Nam.",
+  Currency: "Đơn vị tiền tệ",
+  "Loading exchange rate…": "Đang tải tỷ giá…",
+  "Could not load the exchange rate. Try again or choose VND.":
+    "Không tải được tỷ giá. Hãy thử lại hoặc chọn VND.",
+  "Estimated budget": "Ngân sách ước tính",
+  "Reference rate": "Tỷ giá tham khảo",
+  "Enter a valid budget greater than zero.":
+    "Hãy nhập ngân sách lớn hơn không.",
   "Trip length": "Thời gian chuyến đi",
   "Choose a range of days": "Chọn khoảng số ngày",
   "Minimum days": "Số ngày tối thiểu",
@@ -203,6 +208,7 @@ function translateStatus(text: string, language: "en" | "vi"): string {
 
 type Scope = "domestic" | "international";
 type Profile = "balanced" | "economy" | "quality";
+type ExchangeRate = { rate: number; date: string; fetchedAt: number };
 type Place = { id: string; name: string; scopes: Scope[] };
 type Destination = Place & { parentId: string | null };
 type Catalog = { origins: Place[]; destinations: Destination[] };
@@ -521,6 +527,12 @@ export default function Finder() {
   const [children, setChildren] = useState(0);
   const [infants, setInfants] = useState(0);
   const [budget, setBudget] = useState("");
+  const [budgetCurrency, setBudgetCurrency] = useState<"VND" | "USD">("VND");
+  const [exchangeRate, setExchangeRate] = useState<ExchangeRate | null>(null);
+  const [rateState, setRateState] = useState<"idle" | "loading" | "error">(
+    "idle",
+  );
+  const [rateAttempt, setRateAttempt] = useState(0);
   const [durationSet, setDurationSet] = useState(false);
   const [minDays, setMinDays] = useState(1);
   const [maxDays, setMaxDays] = useState(15);
@@ -532,6 +544,62 @@ export default function Finder() {
   const [loading, setLoading] = useState(false);
   const [searchError, setSearchError] = useState("");
   const [status, setStatus] = useState("");
+
+  useEffect(() => {
+    if (budgetCurrency !== "USD") return;
+    if (exchangeRate && Date.now() - exchangeRate.fetchedAt < 60 * 60 * 1000)
+      return;
+
+    const controller = new AbortController();
+    const timeout = window.setTimeout(
+      () => controller.abort("timeout"),
+      10_000,
+    );
+    async function loadRate() {
+      setRateState("loading");
+      try {
+        const response = await fetch(
+          "https://api.frankfurter.dev/v2/rate/USD/VND",
+          {
+            signal: controller.signal,
+          },
+        );
+        if (!response.ok) throw new Error("Exchange rate unavailable");
+        const data: unknown = await response.json();
+        if (
+          !data ||
+          typeof data !== "object" ||
+          !("rate" in data) ||
+          typeof data.rate !== "number" ||
+          !Number.isFinite(data.rate) ||
+          data.rate <= 0 ||
+          !("date" in data) ||
+          typeof data.date !== "string" ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(data.date)
+        )
+          throw new Error("Invalid exchange rate");
+        setExchangeRate({
+          rate: data.rate,
+          date: data.date,
+          fetchedAt: Date.now(),
+        });
+        setRateState("idle");
+      } catch {
+        if (
+          !controller.signal.aborted ||
+          controller.signal.reason === "timeout"
+        )
+          setRateState("error");
+      } finally {
+        window.clearTimeout(timeout);
+      }
+    }
+    void loadRate();
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [budgetCurrency, exchangeRate, rateAttempt]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -621,6 +689,24 @@ export default function Finder() {
       );
       return;
     }
+    const conversionAvailable =
+      exchangeRate && Date.now() - exchangeRate.fetchedAt < 60 * 60 * 1000;
+    if (budget && budgetCurrency === "USD" && !conversionAvailable) {
+      setSearchError(
+        "Could not load the exchange rate. Try again or choose VND.",
+      );
+      if (rateState !== "loading") setRateState("error");
+      return;
+    }
+    const budgetVnd = budget
+      ? budgetCurrency === "USD"
+        ? Math.round(Number(budget) * exchangeRate!.rate)
+        : Number(budget)
+      : null;
+    if (budgetVnd !== null && (!Number.isFinite(budgetVnd) || budgetVnd <= 0)) {
+      setSearchError("Enter a valid budget greater than zero.");
+      return;
+    }
     setLoading(true);
     setStatus("Finding tours…");
     try {
@@ -634,7 +720,7 @@ export default function Finder() {
           adults,
           children,
           infants,
-          ...(budget ? { budget: Number(budget) } : {}),
+          ...(budgetVnd !== null ? { budget: budgetVnd } : {}),
           ...(durationSet ? { minDays, maxDays } : {}),
           ...(dateMode !== "any" && travelDate
             ? { travelDate, ...(dateMode === "date" ? { flexDays } : {}) }
@@ -644,7 +730,7 @@ export default function Finder() {
         }),
       });
       setResults(value);
-      setSearchedBudget(budget ? Number(budget) : null);
+      setSearchedBudget(budgetVnd);
       setStatus(
         value.results.length
           ? `${value.results.length} ${value.results.length === 1 ? "tour" : "tours"} found.`
@@ -738,7 +824,10 @@ export default function Finder() {
               <div className="field">
                 <label htmlFor="origin">
                   {t("Departing from")}
-                  <span className="required">{t("Required")}</span>
+                  <span className={styles.required} aria-hidden="true">
+                    {" "}
+                    *
+                  </span>
                 </label>
                 <select
                   id="origin"
@@ -755,10 +844,7 @@ export default function Finder() {
                 </select>
               </div>
               <div className="field">
-                <label htmlFor="destination-search">
-                  {t("Destinations")}
-                  <span className="optional">{t("Optional")}</span>
-                </label>
+                <label htmlFor="destination-search">{t("Destinations")}</label>
                 <p className="help">
                   {t(
                     "Select places you’d like to visit, or leave blank to explore all.",
@@ -827,6 +913,10 @@ export default function Finder() {
                 <div className="travellers">
                   <label>
                     {t("Adults")}
+                    <span className={styles.required} aria-hidden="true">
+                      {" "}
+                      *
+                    </span>
                     <small>{t("Over 12")}</small>
                     <input
                       type="number"
@@ -846,7 +936,6 @@ export default function Finder() {
                       type="number"
                       min="0"
                       step="1"
-                      required
                       value={children}
                       onChange={(event) =>
                         setChildren(Number(event.target.value))
@@ -860,7 +949,6 @@ export default function Finder() {
                       type="number"
                       min="0"
                       step="1"
-                      required
                       value={infants}
                       onChange={(event) =>
                         setInfants(Number(event.target.value))
@@ -870,26 +958,94 @@ export default function Finder() {
                 </div>
               </fieldset>
               <div className="field">
-                <label htmlFor="budget">
-                  {t("Total group budget")}
-                  <span className="optional">{t("Optional")}</span>
-                </label>
-                <div className="input-prefix">
-                  <span>₫</span>
+                <label htmlFor="budget">{t("Total group budget")}</label>
+                <div className={styles.budgetRow}>
                   <input
                     id="budget"
                     type="number"
-                    inputMode="numeric"
-                    min="1"
-                    step="1"
+                    inputMode={budgetCurrency === "USD" ? "decimal" : "numeric"}
+                    min={budgetCurrency === "USD" ? "0.01" : "1"}
+                    step={budgetCurrency === "USD" ? "0.01" : "1"}
                     value={budget}
-                    onChange={(event) => setBudget(event.target.value)}
+                    onChange={(event) => {
+                      setBudget(event.target.value);
+                      setSearchError("");
+                    }}
                     placeholder={t("No budget limit")}
                   />
+                  <select
+                    className={styles.currency}
+                    aria-label={t("Currency")}
+                    value={budgetCurrency}
+                    onChange={(event) => {
+                      setBudgetCurrency(event.target.value as "VND" | "USD");
+                      setSearchError("");
+                    }}
+                  >
+                    <option value="VND">VND ₫</option>
+                    <option value="USD">USD $</option>
+                  </select>
                 </div>
-                <p className="help">
-                  {t("The total for everyone, in Vietnamese đồng.")}
-                </p>
+                {budgetCurrency === "USD" && (
+                  <div className={styles.rate} role="status">
+                    {rateState === "loading" && t("Loading exchange rate…")}
+                    {rateState === "error" && (
+                      <>
+                        <span>
+                          {t(
+                            "Could not load the exchange rate. Try again or choose VND.",
+                          )}
+                        </span>{" "}
+                        <button
+                          type="button"
+                          className="text-button"
+                          onClick={() => {
+                            setSearchError("");
+                            setExchangeRate(null);
+                            setRateAttempt((attempt) => attempt + 1);
+                          }}
+                        >
+                          {t("Try again")}
+                        </button>
+                      </>
+                    )}
+                    {rateState === "idle" && exchangeRate && (
+                      <>
+                        {budget && (
+                          <span>
+                            {t("Estimated budget")}:{" "}
+                            {new Intl.NumberFormat(
+                              language === "vi" ? "vi-VN" : "en-US",
+                              {
+                                style: "currency",
+                                currency: "VND",
+                                maximumFractionDigits: 0,
+                              },
+                            ).format(
+                              Math.round(Number(budget) * exchangeRate.rate),
+                            )}{" "}
+                            ·{" "}
+                          </span>
+                        )}
+                        <span>
+                          {t("Reference rate")}: 1 USD ={" "}
+                          {new Intl.NumberFormat(
+                            language === "vi" ? "vi-VN" : "en-US",
+                            { maximumFractionDigits: 2 },
+                          ).format(exchangeRate.rate)}{" "}
+                          VND · {exchangeRate.date} ·{" "}
+                          <a
+                            href="https://frankfurter.dev/"
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            Frankfurter
+                          </a>
+                        </span>
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
               <fieldset className="field-group">
                 <legend>{t("Trip length")}</legend>
@@ -905,6 +1061,10 @@ export default function Finder() {
                   <div className="two-fields">
                     <label>
                       {t("Minimum days")}
+                      <span className={styles.required} aria-hidden="true">
+                        {" "}
+                        *
+                      </span>
                       <input
                         type="number"
                         min="1"
@@ -918,6 +1078,10 @@ export default function Finder() {
                     </label>
                     <label>
                       {t("Maximum days")}
+                      <span className={styles.required} aria-hidden="true">
+                        {" "}
+                        *
+                      </span>
                       <input
                         type="number"
                         min="1"
@@ -969,6 +1133,10 @@ export default function Finder() {
                       {dateMode === "date"
                         ? t("Preferred date")
                         : t("Preferred month")}
+                      <span className={styles.required} aria-hidden="true">
+                        {" "}
+                        *
+                      </span>
                       <input
                         key={dateMode}
                         name="travelDate"

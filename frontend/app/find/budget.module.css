@@ -1,0 +1,35 @@
+.required {
+  color: #b05018;
+  font-weight: 700;
+}
+
+.budgetRow {
+  display: flex;
+  gap: 8px;
+}
+
+.budgetRow input {
+  min-width: 0;
+  flex: 1;
+}
+
+.budgetRow .currency {
+  width: auto;
+  flex: 0 0 auto;
+  min-width: 100px;
+}
+
+.rate {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 8px;
+}
+
+.rate a {
+  text-underline-offset: 2px;
+}
+
+:global(html[data-theme="dark"]) .required {
+  color: #ffc78c;
+}
