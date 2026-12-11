@@ -4,6 +4,10 @@
   padding: 0 var(--landing-gutter);
   margin-inline: auto;
 }
+:global(html:not([data-theme="dark"])) .landing [data-photo="night"],
+:global(html[data-theme="dark"]) .landing [data-photo="day"] {
+  display: none;
+}
 .hero {
   background: #183f41;
   color: #fff;
