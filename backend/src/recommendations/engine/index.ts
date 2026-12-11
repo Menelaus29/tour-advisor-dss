@@ -1,3 +1,9 @@
+import {
+  MIN_LEAD_DAYS,
+  TIME_SCORE_DECAY,
+  TIME_SCORE_FLOOR,
+} from './parameters.js';
+
 export type Profile = 'balanced' | 'economy' | 'quality';
 
 export interface Destination {
@@ -99,8 +105,6 @@ export interface RecommendationOptions {
 }
 
 const DAY = 86_400_000;
-const TIME_SCORE_DECAY = 0.3;
-const TIME_SCORE_FLOOR = 0.1;
 const CRITERIA = [
   'Destination',
   'Price',
@@ -532,7 +536,8 @@ export function recommendTours(
   );
   const wanted = selectedDestinations(request.destinationIds, destinationMap);
   const earliest =
-    dateNumber(options.today ?? todayInVietnam()) + (options.minLeadDays ?? 0);
+    dateNumber(options.today ?? todayInVietnam()) +
+    (options.minLeadDays ?? MIN_LEAD_DAYS);
   const minimum = options.minimumResults ?? 5;
   const limit = options.limit ?? 10;
   const originalFlexibility =
