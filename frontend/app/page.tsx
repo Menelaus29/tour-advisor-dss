@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePreferences } from "./preferences";
 import styles from "./landing.module.css";
 
@@ -117,38 +117,96 @@ export default function Home() {
   const { language } = usePreferences();
   const text = copy[language];
   const [selected, setSelected] = useState(0);
+  const heroJourney = useRef<HTMLElement>(null);
   const place = places[selected];
   const label = text.places[selected];
 
+  useEffect(() => {
+    const journey = heroJourney.current;
+    if (!journey) return;
+
+    const motion = window.matchMedia("(prefers-reduced-motion: no-preference)");
+    let frame = 0;
+
+    function updateProgress() {
+      frame = 0;
+      const distance = window.innerHeight * 0.3;
+      const progress = Math.max(
+        0,
+        Math.min(1, -journey!.getBoundingClientRect().top / distance),
+      );
+      journey!.style.setProperty("--frame-inset", `${(1 - progress) * 7}%`);
+      journey!.style.setProperty("--frame-edge", `${(1 - progress) * 16}px`);
+      journey!.style.setProperty("--frame-border", `${(1 - progress) * 22}px`);
+    }
+
+    function onScroll() {
+      if (!frame) frame = window.requestAnimationFrame(updateProgress);
+    }
+
+    function configureMotion() {
+      if (frame) window.cancelAnimationFrame(frame);
+      frame = 0;
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (motion.matches) {
+        journey!.dataset.scrollMotion = "true";
+        updateProgress();
+        window.addEventListener("scroll", onScroll, { passive: true });
+        window.addEventListener("resize", onScroll);
+      } else {
+        delete journey!.dataset.scrollMotion;
+        journey!.style.removeProperty("--frame-inset");
+        journey!.style.removeProperty("--frame-edge");
+        journey!.style.removeProperty("--frame-border");
+      }
+    }
+
+    configureMotion();
+    motion.addEventListener("change", configureMotion);
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      motion.removeEventListener("change", configureMotion);
+    };
+  }, []);
+
   return (
     <main id="main-content" tabIndex={-1} className={styles.landing}>
-      <section className={styles.hero} aria-labelledby="hero-title">
-        <Image
-          src="/destinations/ha-long.webp"
-          alt={text.bayAlt}
-          className={styles.heroPhoto}
-          fill
-          sizes="(min-width: 1472px) 1376px, 100vw"
-          preload
-        />
-        <div className={styles.heroBody} data-enter>
-          <h1 id="hero-title">{text.headline}</h1>
-          <p>{text.intro}</p>
-          <div className={styles.actions}>
-            <Link className={styles.primary} href="/find">
-              {text.find}
-              <span aria-hidden="true">↗</span>
-            </Link>
-            <a className={styles.secondary} href="#destinations">
-              {text.explore}
-              <span aria-hidden="true">↓</span>
-            </a>
+      <section
+        ref={heroJourney}
+        className={styles.heroJourney}
+        aria-labelledby="hero-title"
+      >
+        <div className={styles.hero}>
+          <Image
+            src="/destinations/ha-long.webp"
+            alt={text.bayAlt}
+            className={styles.heroPhoto}
+            fill
+            sizes="(min-width: 1440px) 1440px, 100vw"
+            preload
+          />
+          <div className={styles.heroBody} data-enter>
+            <h1 id="hero-title">{text.headline}</h1>
+            <p>{text.intro}</p>
+            <div className={styles.actions}>
+              <Link className={styles.primary} href="/find">
+                {text.find}
+                <span aria-hidden="true">↗</span>
+              </Link>
+              <a className={styles.secondary} href="#destinations">
+                {text.explore}
+                <span aria-hidden="true">↓</span>
+              </a>
+            </div>
           </div>
+          <Link className={styles.photoLocation} href={finderUrl("Hạ Long")}>
+            {text.bay}
+            <span aria-hidden="true">↗</span>
+          </Link>
         </div>
-        <Link className={styles.photoLocation} href={finderUrl("Hạ Long")}>
-          {text.bay}
-          <span aria-hidden="true">↗</span>
-        </Link>
       </section>
 
       <section
