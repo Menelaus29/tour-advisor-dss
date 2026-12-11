@@ -1,10 +1,15 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display:ital@0;1&display=swap");
 :root {
   --ink: #1b302f;
   --muted: #617472;
   --line: #dce6e2;
   --forest: #174b43;
   --paper: #f6f8f5;
+  --display-font: "Lora Variable", Georgia, serif;
+  --display-tracking: -0.025em;
+}
+
+html[lang="vi"] {
+  --display-tracking: -0.01em;
 }
 * {
   box-sizing: border-box;
@@ -17,7 +22,7 @@ body {
   margin: 0;
   background: var(--paper);
   color: var(--ink);
-  font-family: "DM Sans", Arial, sans-serif;
+  font-family: "Inter Variable", system-ui, sans-serif;
   font-size: 15px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -125,11 +130,11 @@ p {
   margin-top: 0;
 }
 h1 {
-  font-family: "DM Serif Display", Georgia, serif;
+  font-family: var(--display-font);
   font-weight: 400;
-  letter-spacing: -0.035em;
+  letter-spacing: var(--display-tracking);
   font-size: clamp(43px, 5vw, 70px);
-  line-height: 1.01;
+  line-height: 1.1;
   margin-bottom: 17px;
 }
 .intro-copy {
@@ -201,16 +206,6 @@ h1 {
 }
 .field-group > legend {
   padding: 0;
-}
-.optional,
-.required {
-  float: right;
-  font-weight: 400;
-  color: #7c8c87;
-  font-size: 12px;
-}
-.required {
-  color: #8a6b30;
 }
 .help {
   color: #71837d;
@@ -528,10 +523,10 @@ input[type="radio"] {
 }
 .welcome-state h3,
 .state-message h3 {
-  font-family: "DM Serif Display", Georgia, serif;
+  font-family: var(--display-font);
   font-weight: 400;
   font-size: 27px;
-  letter-spacing: -0.02em;
+  letter-spacing: var(--display-tracking);
   line-height: 1.2;
   margin-bottom: 10px;
 }
@@ -1061,12 +1056,10 @@ html[data-theme="dark"] .priority-options small,
 html[data-theme="dark"] .privacy-note,
 html[data-theme="dark"] .score-note,
 html[data-theme="dark"] .itinerary li > span,
-html[data-theme="dark"] .optional,
 html[data-theme="dark"] .match-notes,
 html[data-theme="dark"] .details {
   color: var(--muted);
 }
-html[data-theme="dark"] .required,
 html[data-theme="dark"] .intro-kicker,
 html[data-theme="dark"] .priority-reminder {
   color: #e4c78c;

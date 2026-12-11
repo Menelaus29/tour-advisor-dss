@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/lora";
 import { PreferencesProvider } from "./preferences";
 import { SiteHeader } from "./site-header";
 import "./globals.css";
