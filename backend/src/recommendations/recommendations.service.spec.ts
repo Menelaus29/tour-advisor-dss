@@ -2,7 +2,14 @@ import { BadRequestException } from '@nestjs/common';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { RecommendationsService } from './recommendations.service.js';
 
-function serviceWithCatalog() {
+function serviceWithCatalog(
+  tour: {
+    name?: string;
+    source_url?: string;
+    duration_days?: number;
+    duration_nights?: number;
+  } = {},
+) {
   const query = vi
     .fn()
     .mockResolvedValueOnce([
@@ -21,6 +28,7 @@ function serviceWithCatalog() {
         rating_average: 4,
         rating_count: 20,
         rating_scale: 5,
+        ...tour,
       },
     ])
     .mockResolvedValueOnce([
@@ -89,6 +97,44 @@ describe('RecommendationsService', () => {
       matchedDestinations: ['Province'],
       relaxed: false,
     });
+  });
+
+  it('uses the verified length of a misclassified day tour for duration searches', async () => {
+    const { service } = serviceWithCatalog({
+      name: 'Tour Du Lịch 1 Ngày: TP. Hồ Chí Minh - Vũng Tàu',
+      source_url:
+        'https://www.vietourist.com.vn/vn/tour/du-lich-vung-tau/tour-vt-964.html',
+      duration_days: 3,
+      duration_nights: 2,
+    });
+    const response = await service.recommend({
+      scope: 'domestic',
+      origin: 'Hà Nội',
+      minDays: 1,
+      maxDays: 1,
+    });
+    expect(response.strictCount).toBe(1);
+    expect(response.results[0]).toMatchObject({
+      durationDays: 1,
+      durationNights: 0,
+    });
+  });
+
+  it('flags unverified duration conflicts and excludes them from duration searches', async () => {
+    const listing = { name: 'Tour bờ biển 1 ngày' };
+    const request = { scope: 'domestic', origin: 'Hà Nội' };
+    const broad = await serviceWithCatalog(listing).service.recommend(request);
+    expect(broad.results[0]).toMatchObject({
+      durationDays: null,
+      durationNights: null,
+      durationNeedsConfirmation: true,
+    });
+    const filtered = await serviceWithCatalog(listing).service.recommend({
+      ...request,
+      minDays: 2,
+      maxDays: 4,
+    });
+    expect(filtered.results).toHaveLength(0);
   });
 
   it('rejects malformed travel dates and group sizes before querying the database', async () => {

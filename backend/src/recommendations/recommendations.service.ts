@@ -10,6 +10,7 @@ import {
   type Catalog,
   type RecommendationRequest,
 } from './engine/index.js';
+import { catalogDuration } from './catalog-duration.js';
 
 type DatabaseNumber = number | bigint | { toString(): string };
 type TourRow = {
@@ -231,12 +232,6 @@ export class RecommendationsService {
         AND t.price_adult * ${request.adults + request.children * 0.5} <= ${request.budget * 1.2}`
       }
       ${
-        request.duration === null
-          ? Prisma.empty
-          : Prisma.sql`
-        AND t.duration_days BETWEEN ${Math.max(1, request.duration.min - 1)} AND ${request.duration.max + 1}`
-      }
-      ${
         request.destinationIds.length === 0
           ? Prisma.empty
           : Prisma.sql`
@@ -346,8 +341,12 @@ export class RecommendationsService {
             asId(link.destination_id),
           ),
           priceAdult: asNumber(row.price_adult),
-          durationDays: row.duration_days,
-          durationNights: row.duration_nights,
+          ...catalogDuration(
+            row.name,
+            row.source_url,
+            row.duration_days,
+            row.duration_nights,
+          ),
           rating:
             rating === null
               ? null

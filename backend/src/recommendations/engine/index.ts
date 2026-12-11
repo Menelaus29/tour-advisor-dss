@@ -33,6 +33,7 @@ export interface Tour {
   priceAdult: number | null;
   durationDays: number | null;
   durationNights: number | null;
+  durationNeedsConfirmation?: boolean;
   rating: number | null;
   ratingCount: number | null;
   departures: Departure[];
@@ -75,6 +76,7 @@ export interface RecommendationResult {
   sourceUrl: string | null;
   durationDays: number | null;
   durationNights: number | null;
+  durationNeedsConfirmation?: boolean;
   adultPrice: number;
   groupPrice: number;
   currency: string;
@@ -631,6 +633,9 @@ export function recommendTours(
         sourceUrl: tour.sourceUrl,
         durationDays: tour.durationDays,
         durationNights: tour.durationNights,
+        ...(tour.durationNeedsConfirmation
+          ? { durationNeedsConfirmation: true }
+          : {}),
         adultPrice: tour.priceAdult!,
         groupPrice: candidate.groupPrice,
         currency: tour.currency,
