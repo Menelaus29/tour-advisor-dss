@@ -16,3 +16,209 @@ model ConnectionTest {
   id        Int      @id @default(autoincrement())
   createdAt DateTime @default(now())
 }
+
+model Provider {
+  id        Int        @id @default(autoincrement()) @map("provider_id")
+  name      String     @unique @db.VarChar(100)
+  website   String?    @db.VarChar(255)
+  active    Boolean    @default(true) @map("is_active")
+  tours     Tour[]
+  rawTours  RawTour[]
+  crawlRuns CrawlRun[]
+
+  @@map("providers")
+}
+
+model CrawlRun {
+  id              Int              @id @default(autoincrement()) @map("run_id")
+  providerId      Int              @map("provider_id")
+  status          String           @default("PENDING") @db.VarChar(20)
+  startUrl        String           @map("start_url")
+  maxTours        Int              @map("max_tours")
+  toursFound      Int              @default(0) @map("tours_found")
+  toursSaved      Int              @default(0) @map("tours_saved")
+  departuresFound Int              @default(0) @map("departures_found")
+  departuresSaved Int              @default(0) @map("departures_saved")
+  reviewsFound    Int              @default(0) @map("reviews_found")
+  reviewsSaved    Int              @default(0) @map("reviews_saved")
+  errorMessage    String?          @map("error_message")
+  sourceCategory  String?          @map("source_category") @db.VarChar(100)
+  startedAt       DateTime?        @map("started_at") @db.Timestamp(6)
+  finishedAt      DateTime?        @map("finished_at") @db.Timestamp(6)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamp(6)
+  provider        Provider         @relation(fields: [providerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  rawTours        RawTour[]
+  ratings         RatingSnapshot[]
+
+  @@index([createdAt(sort: Desc)], map: "idx_tour_crawl_runs_created")
+  @@map("tour_crawl_runs")
+}
+
+model RawTour {
+  id           Int       @id @default(autoincrement()) @map("raw_id")
+  providerId   Int       @map("provider_id")
+  externalCode String    @map("external_code") @db.VarChar(150)
+  sourceLevel  String    @map("source_level") @db.VarChar(10)
+  sourceUrl    String?   @map("source_url")
+  rawData      Json      @map("raw_data") @db.JsonB
+  fetchedAt    DateTime  @default(now()) @map("fetched_at") @db.Timestamp(6)
+  status       String    @default("normalized") @db.VarChar(20)
+  errorMessage String?   @map("error_msg") @db.VarChar(500)
+  tourId       Int?      @map("tour_id")
+  crawlRunId   Int?      @map("crawl_run_id")
+  provider     Provider  @relation(fields: [providerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  tour         Tour?     @relation(fields: [tourId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  crawlRun     CrawlRun? @relation(fields: [crawlRunId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@unique([providerId, externalCode, sourceLevel])
+  @@index([crawlRunId], map: "idx_raw_tours_run")
+  @@map("raw_tours")
+}
+
+model Tour {
+  id              Int                   @id @default(autoincrement()) @map("tour_id")
+  providerId      Int                   @map("provider_id")
+  externalCode    String                @map("external_code") @db.VarChar(150)
+  name            String                @db.VarChar(255)
+  description     String?
+  scope           String?               @map("tour_scope") @db.VarChar(20)
+  tourClass       String?               @map("tour_class") @db.VarChar(20)
+  durationDays    Int?                  @map("duration_days") @db.SmallInt
+  durationNights  Int?                  @map("duration_nights") @db.SmallInt
+  transport       String?               @db.VarChar(20)
+  transportDetail String?               @map("transport_detail") @db.VarChar(100)
+  adultPrice      Decimal?              @map("price_adult") @db.Decimal(12, 0)
+  imageUrl        String?               @map("image_url")
+  sourceUrl       String                @map("source_url")
+  dataQuality     String                @default("partial") @map("data_quality") @db.VarChar(20)
+  active          Boolean               @default(true) @map("is_active")
+  createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt       DateTime              @default(now()) @map("updated_at") @db.Timestamp(6)
+  sourceCategory  String?               @map("source_category") @db.VarChar(100)
+  accommodation   String?               @db.VarChar(255)
+  synthetic       Boolean               @default(false) @map("is_synthetic")
+  provider        Provider              @relation(fields: [providerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  rawTours        RawTour[]
+  departures      TourDeparture[]
+  departurePoints TourDeparturePoint[]
+  destinations    TourDestinationLink[]
+  itinerary       ItineraryDay[]
+  ratings         RatingSnapshot[]
+
+  @@unique([providerId, externalCode])
+  @@index([providerId], map: "idx_tours_provider")
+  @@index([adultPrice], map: "idx_tours_price")
+  @@map("tours")
+}
+
+model TourDeparture {
+  id                 Int       @id @default(autoincrement()) @map("departure_id")
+  tourId             Int       @map("tour_id")
+  scheduleKey        String    @map("schedule_key") @db.VarChar(255)
+  departureDate      DateTime? @map("departure_date") @db.Date
+  returnDate         DateTime? @map("return_date") @db.Date
+  scheduleText       String?   @map("schedule_text")
+  departureLocation  String?   @map("departure_location")
+  availableSeats     Int?      @map("available_seats")
+  availabilityStatus String?   @map("availability_status") @db.VarChar(30)
+  adultPrice         Decimal?  @map("price_adult") @db.Decimal(12, 0)
+  childPrice         Decimal?  @map("price_child") @db.Decimal(12, 0)
+  infantPrice        Decimal?  @map("price_infant") @db.Decimal(12, 0)
+  originalPrice      Decimal?  @map("price_original") @db.Decimal(12, 0)
+  singleSupplement   Decimal?  @map("single_supplement") @db.Decimal(12, 0)
+  currency           String    @default("VND") @db.Char(3)
+  sourceUrl          String?   @map("source_url")
+  firstSeenAt        DateTime  @default(now()) @map("first_seen_at") @db.Timestamp(6)
+  lastSeenAt         DateTime  @default(now()) @map("last_seen_at") @db.Timestamp(6)
+  active             Boolean   @default(true) @map("is_active")
+  scheduleType       String    @default("fixed") @map("schedule_type") @db.VarChar(10)
+  recurrenceRule     String?   @map("recurrence_rule") @db.VarChar(10)
+  recurrenceWeekdays Int[]     @map("recurrence_weekdays") @db.SmallInt
+  validFrom          DateTime? @map("valid_from") @db.Date
+  validTo            DateTime? @map("valid_to") @db.Date
+  tour               Tour      @relation(fields: [tourId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tourId, scheduleKey])
+  @@index([departureDate], map: "idx_tour_departures_date")
+  @@map("tour_departures")
+}
+
+model TourDeparturePoint {
+  tourId   Int     @map("tour_id")
+  location String  @map("departure_location") @db.VarChar(100)
+  primary  Boolean @default(false) @map("is_primary")
+  tour     Tour    @relation(fields: [tourId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([tourId, location])
+  @@index([location], map: "idx_tour_departure_points_location")
+  @@map("tour_departure_points")
+}
+
+model Destination {
+  id             Int                   @id @default(autoincrement()) @map("destination_id")
+  name           String                @db.VarChar(255)
+  normalizedName String                @map("normalized_name") @db.VarChar(255)
+  country        String                @default("") @db.VarChar(100)
+  parentId       Int?                  @map("parent_id")
+  level          String?               @db.VarChar(20)
+  parent         Destination?          @relation("DestinationTree", fields: [parentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  children       Destination[]         @relation("DestinationTree")
+  descendants    DestinationClosure[]  @relation("ClosureAncestor")
+  ancestors      DestinationClosure[]  @relation("ClosureDescendant")
+  tours          TourDestinationLink[]
+
+  @@unique([normalizedName, country])
+  @@index([parentId], map: "idx_tour_destinations_parent")
+  @@map("tour_destinations")
+}
+
+model DestinationClosure {
+  ancestorId   Int         @map("ancestor_id")
+  descendantId Int         @map("descendant_id")
+  depth        Int         @db.SmallInt
+  ancestor     Destination @relation("ClosureAncestor", fields: [ancestorId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  descendant   Destination @relation("ClosureDescendant", fields: [descendantId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([ancestorId, descendantId])
+  @@index([descendantId], map: "idx_destination_closure_desc")
+  @@map("destination_closure")
+}
+
+model TourDestinationLink {
+  tourId        Int         @map("tour_id")
+  destinationId Int         @map("destination_id")
+  position      Int         @default(0) @db.SmallInt
+  tour          Tour        @relation(fields: [tourId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  destination   Destination @relation(fields: [destinationId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([tourId, destinationId])
+  @@index([destinationId], map: "idx_tour_destination_links_dest")
+  @@map("tour_destination_links")
+}
+
+model ItineraryDay {
+  id      Int     @id @default(autoincrement()) @map("itinerary_id")
+  tourId  Int     @map("tour_id")
+  day     Int     @map("day_no") @db.SmallInt
+  title   String? @db.VarChar(255)
+  content String?
+  tour    Tour    @relation(fields: [tourId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tourId, day])
+  @@map("tour_itineraries")
+}
+
+model RatingSnapshot {
+  id         BigInt    @id @default(autoincrement()) @map("rating_snapshot_id")
+  tourId     Int       @map("tour_id")
+  crawlRunId Int?      @map("crawl_run_id")
+  average    Decimal?  @map("rating_average") @db.Decimal(4, 2)
+  count      Int?      @map("rating_count")
+  scale      Decimal?  @map("rating_scale") @db.Decimal(4, 2)
+  observedAt DateTime  @default(now()) @map("observed_at") @db.Timestamp(6)
+  tour       Tour      @relation(fields: [tourId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  crawlRun   CrawlRun? @relation(fields: [crawlRunId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@unique([tourId, crawlRunId])
+  @@map("tour_rating_snapshots")
+}
