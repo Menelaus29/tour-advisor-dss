@@ -62,6 +62,24 @@ function catalog(tours: Partial<Tour>[]): Catalog {
 const options = { today: '2026-12-12', minimumResults: 1 };
 
 describe('recommendTours', () => {
+  it('includes all strict matches for comparisons without expanding the shortlist', () => {
+    const result = recommendTours(
+      { ...request, budget: 100 },
+      catalog([
+        { name: 'First match', priceAdult: 60 },
+        { name: 'Second match', priceAdult: 80 },
+        { name: 'Relaxed option', priceAdult: 110 },
+      ]),
+      { ...options, limit: 1, minimumResults: 3, includeStrictMatches: true },
+    );
+
+    expect(result.results).toHaveLength(1);
+    expect(result.totalCount).toBe(3);
+    expect(result.strictMatches).toEqual([
+      { id: '1', name: 'First match' },
+      { id: '2', name: 'Second match' },
+    ]);
+  });
   it('matches ancestors and removes a redundant selected parent', () => {
     const data = catalog([
       { destinationIds: ['hoi-an'] },

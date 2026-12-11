@@ -416,7 +416,7 @@ export class RecommendationsService {
     };
   }
 
-  async recommend(body: unknown) {
+  async recommend(body: unknown, includeStrictMatches = false) {
     const request = parseRequest(body);
     const catalog = await this.loadCatalog(request);
     if (
@@ -427,7 +427,10 @@ export class RecommendationsService {
     ) {
       throw new BadRequestException('Choose valid destinations.');
     }
-    return recommendTours(request, catalog, { today: currentDateInVietnam() });
+    return recommendTours(request, catalog, {
+      today: currentDateInVietnam(),
+      includeStrictMatches,
+    });
   }
 
   async getTour(id: string) {

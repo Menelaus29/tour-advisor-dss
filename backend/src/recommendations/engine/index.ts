@@ -95,6 +95,7 @@ export interface RecommendationResponse {
   results: RecommendationResult[];
   strictCount: number;
   totalCount: number;
+  strictMatches?: Pick<RecommendationResult, 'id' | 'name'>[];
 }
 
 export interface RecommendationOptions {
@@ -102,6 +103,7 @@ export interface RecommendationOptions {
   minLeadDays?: number;
   minimumResults?: number;
   limit?: number;
+  includeStrictMatches?: boolean;
 }
 
 const DAY = 86_400_000;
@@ -650,5 +652,18 @@ export function recommendTours(
         topCriteria: criteria,
       };
     });
-  return { results, strictCount, totalCount: found.size };
+  const response: RecommendationResponse = {
+    results,
+    strictCount,
+    totalCount: found.size,
+  };
+  if (options.includeStrictMatches) {
+    response.strictMatches = scored
+      .filter(({ candidate }) => !candidate.relaxed)
+      .map(({ candidate }) => ({
+        id: candidate.tour.id,
+        name: candidate.tour.name,
+      }));
+  }
+  return response;
 }

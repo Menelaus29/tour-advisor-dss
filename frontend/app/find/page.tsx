@@ -3,6 +3,14 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { usePreferences } from "../preferences";
 import styles from "./budget.module.css";
+import {
+  WhatIf,
+  recommendationPath,
+  type CompletedSearch,
+  type Preview,
+  type SearchRequest,
+  type SearchResults,
+} from "./what-if";
 
 const VIETNAMESE: Record<string, string> = {
   "Find a trip that fits": "Tìm chuyến đi phù hợp",
@@ -235,7 +243,7 @@ type Tour = {
   relaxationReasons: string[];
   topCriteria: string[];
 };
-type Results = { results: Tour[]; strictCount: number; totalCount: number };
+type Results = SearchResults<Tour>;
 type Itinerary = {
   day: number;
   title: string | null;
@@ -538,11 +546,15 @@ export default function Finder() {
   const [dateMode, setDateMode] = useState<"any" | "date" | "month">("any");
   const [flexDays, setFlexDays] = useState(7);
   const [profile, setProfile] = useState<Profile>("balanced");
-  const [results, setResults] = useState<Results | null>(null);
-  const [searchedBudget, setSearchedBudget] = useState<number | null>(null);
+  const [completedSearch, setCompletedSearch] =
+    useState<CompletedSearch<Tour> | null>(null);
+  const [revision, setRevision] = useState(0);
+  const revisionRef = useRef(0);
   const [loading, setLoading] = useState(false);
   const [searchError, setSearchError] = useState("");
   const [status, setStatus] = useState("");
+  const results = completedSearch?.results ?? null;
+  const searchedBudget = completedSearch?.request.budget ?? null;
 
   useEffect(() => {
     if (budgetCurrency !== "USD") return;
@@ -705,33 +717,43 @@ export default function Finder() {
       setSearchError("Enter a valid budget greater than zero.");
       return;
     }
+    const request: SearchRequest = {
+      scope,
+      origin,
+      destinationIds: [...destinationIds],
+      adults,
+      children,
+      infants,
+      ...(budgetVnd !== null ? { budget: budgetVnd } : {}),
+      ...(durationSet ? { minDays, maxDays } : {}),
+      ...(dateMode !== "any" && travelDate
+        ? { travelDate, ...(dateMode === "date" ? { flexDays } : {}) }
+        : {}),
+      profile,
+      requireAll,
+    };
+    const submittedRevision = revisionRef.current;
+    const budgetRate =
+      budgetCurrency === "USD" ? (exchangeRate?.rate ?? null) : null;
     setLoading(true);
     setStatus("Finding tours…");
     try {
-      const value = await api<Results>("/api/recommendations", {
+      const value = await api<Results>(recommendationPath, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          scope,
-          origin,
-          destinationIds,
-          adults,
-          children,
-          infants,
-          ...(budgetVnd !== null ? { budget: budgetVnd } : {}),
-          ...(durationSet ? { minDays, maxDays } : {}),
-          ...(dateMode !== "any" && travelDate
-            ? { travelDate, ...(dateMode === "date" ? { flexDays } : {}) }
-            : {}),
-          profile,
-          requireAll,
-        }),
+        body: JSON.stringify(request),
       });
-      setResults(value);
-      setSearchedBudget(budgetVnd);
+      setCompletedSearch({
+        request,
+        results: value,
+        revision: submittedRevision,
+        budgetInput: budget,
+        budgetCurrency,
+        exchangeRate: budgetRate,
+      });
       setStatus(
-        value.results.length
-          ? `${value.results.length} ${value.results.length === 1 ? "tour" : "tours"} found.`
+        value.totalCount
+          ? `${value.totalCount} ${value.totalCount === 1 ? "tour" : "tours"} found.`
           : "No matching tours found.",
       );
       document.getElementById("results")?.scrollIntoView({
@@ -750,6 +772,32 @@ export default function Finder() {
     } finally {
       setLoading(false);
     }
+  }
+
+  function applyPreview(preview: Preview<Tour>) {
+    if (!completedSearch || revisionRef.current !== completedSearch.revision)
+      return;
+    if (preview.request.maxDays !== completedSearch.request.maxDays)
+      setMaxDays(preview.request.maxDays!);
+    if (preview.request.flexDays !== completedSearch.request.flexDays)
+      setFlexDays(preview.request.flexDays!);
+    if (preview.request.budget !== completedSearch.request.budget)
+      setBudget(preview.budgetInput);
+    revisionRef.current += 1;
+    setRevision(revisionRef.current);
+    setCompletedSearch({
+      ...completedSearch,
+      request: preview.request,
+      results: preview.results,
+      budgetInput: preview.budgetInput,
+      revision: revisionRef.current,
+    });
+    setStatus(
+      preview.results.totalCount
+        ? `${preview.results.totalCount} ${preview.results.totalCount === 1 ? "tour" : "tours"} found.`
+        : "No matching tours found.",
+    );
+    document.getElementById("results-heading")?.focus({ preventScroll: true });
   }
 
   return (
@@ -795,7 +843,15 @@ export default function Finder() {
                 </button>
               </div>
             )}
-            <form onSubmit={submit}>
+            <form
+              onSubmit={submit}
+              onChange={(event) => {
+                if ((event.target as HTMLElement).id === "destination-search")
+                  return;
+                revisionRef.current += 1;
+                setRevision(revisionRef.current);
+              }}
+            >
               <fieldset className="field-group">
                 <legend>{t("Where would you like to go?")}</legend>
                 <div className="segmented">
@@ -1215,7 +1271,9 @@ export default function Finder() {
           >
             <div className="results-head">
               <div>
-                <h2 id="results-heading">{t("Your recommendations")}</h2>
+                <h2 id="results-heading" tabIndex={-1}>
+                  {t("Your recommendations")}
+                </h2>
                 <p>
                   {results
                     ? language === "vi"
@@ -1235,6 +1293,15 @@ export default function Finder() {
             <div className="sr-only" role="status" aria-live="polite">
               {translateStatus(status, language)}
             </div>
+            {!loading && completedSearch && (
+              <WhatIf
+                key={completedSearch.revision}
+                search={completedSearch}
+                currentRevision={revision}
+                language={language}
+                onApply={applyPreview}
+              />
+            )}
             {!results && !loading && (
               <div className="welcome-state">
                 <div className="welcome-art" aria-hidden="true">

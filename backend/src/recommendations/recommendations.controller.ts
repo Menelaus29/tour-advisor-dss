@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Param,
   Post,
+  Query,
 } from '@nestjs/common';
 import { RecommendationsService } from './recommendations.service.js';
 
@@ -20,8 +21,8 @@ export class RecommendationsController {
 
   @Post('recommendations')
   @HttpCode(HttpStatus.OK)
-  recommend(@Body() body: unknown) {
-    return this.recommendations.recommend(body);
+  recommend(@Body() body: unknown, @Query('include') include?: string) {
+    return this.recommendations.recommend(body, include === 'strict-matches');
   }
 
   @Get('tours/:id')
