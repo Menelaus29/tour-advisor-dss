@@ -9,25 +9,24 @@
   display: none;
 }
 .hero {
-  background: #183f41;
-  color: #fff;
-  position: relative;
-  isolation: isolate;
-  min-height: clamp(39rem, calc(100svh - 8.5rem), 55rem);
-  margin-top: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  min-height: clamp(33rem, calc(100svh - 8rem), 48rem);
+  margin-top: 20px;
   overflow: hidden;
   display: grid;
-  align-items: center;
-  padding: clamp(28px, 7vw, 102px);
-  padding-bottom: max(96px, 6vw);
-  border-radius: 18px;
+  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1fr);
+  border-radius: 16px;
+}
+.heroFrame {
+  position: relative;
+  min-height: 240px;
+  background: #193e3f;
 }
 .heroPhoto {
   object-fit: cover;
-  object-position: center 48%;
-  z-index: -2;
+  object-position: center;
 }
-.hero::after,
 .feature::after {
   content: "";
   position: absolute;
@@ -35,18 +34,9 @@
   pointer-events: none;
   z-index: -1;
 }
-.hero::after {
-  background:
-    linear-gradient(
-      90deg,
-      rgb(8 25 31 / 82%) 0%,
-      rgb(8 25 31 / 57%) 47%,
-      rgb(8 25 31 / 5%) 100%
-    ),
-    linear-gradient(0deg, rgb(8 25 31 / 53%), transparent 32%);
-}
 .heroBody {
-  max-width: 660px;
+  align-self: center;
+  padding: clamp(28px, 4.5vw, 68px);
   animation: arrive 520ms cubic-bezier(0.22, 0.68, 0.28, 1) both;
 }
 @keyframes arrive {
@@ -70,15 +60,16 @@
   text-wrap: balance;
 }
 .hero h1 {
-  font-size: clamp(3.6rem, 6.8vw, 6.5rem);
-  line-height: 1.1;
+  font-size: clamp(2.8rem, 5.15vw, 5.2rem);
+  line-height: 1.06;
+  text-wrap: initial;
 }
 .heroBody p {
-  color: #fff;
-  font-size: clamp(1rem, 1.6vw, 1.25rem);
+  color: var(--muted);
+  font-size: clamp(1rem, 1.4vw, 1.2rem);
   line-height: 1.6;
-  max-width: 32rem;
-  margin: 25px 0 33px;
+  max-width: 32ch;
+  margin: 20px 0 27px;
   text-wrap: pretty;
 }
 .actions {
@@ -105,12 +96,12 @@
 }
 .primary {
   padding: 11px 21px;
-  color: #fff;
-  background: #1751d1;
+  color: var(--surface);
+  background: var(--forest);
   border-radius: 7px;
 }
 .primary:hover {
-  background: #123da3;
+  filter: brightness(0.9);
   transform: translateY(-2px);
 }
 .primary:active,
@@ -118,13 +109,13 @@
   transform: scale(0.96);
 }
 .secondary {
-  color: #fff;
+  color: var(--forest);
   text-decoration: underline;
-  text-decoration-color: rgb(255 255 255 / 54%);
+  text-decoration-color: color-mix(in srgb, currentColor 60%, transparent);
   text-underline-offset: 5px;
 }
 .secondary:hover {
-  text-decoration-color: #fff;
+  text-decoration-color: currentColor;
 }
 .photoLocation {
   position: absolute;
@@ -278,6 +269,7 @@
   border-radius: 7px;
   background: white;
   color: #142f31;
+  max-width: 100%;
 }
 .featureLink:hover {
   background: #e7eeeb;
@@ -316,17 +308,18 @@
   grid-column: 2;
 }
 @media (max-width: 850px) {
-  .hero {
-    padding-inline: clamp(24px, 6vw, 60px);
-  }
-  .hero::after {
-    background: linear-gradient(90deg, rgb(8 25 31 / 83%), rgb(8 25 31 / 32%));
-  }
   .closing {
     gap: 16px 26px;
   }
 }
 @media (max-width: 760px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: auto;
+  }
+  .heroFrame {
+    height: clamp(250px, 58vw, 390px);
+  }
   .explorer {
     grid-template-columns: 1fr;
   }
@@ -349,21 +342,12 @@
 }
 @media (max-width: 660px) {
   .hero {
-    align-items: end;
-    min-height: clamp(33rem, calc(100svh - 125px), 42rem);
     margin-top: 12px;
     border-radius: 12px;
   }
   .hero h1 {
-    font-size: clamp(2.8rem, 11.5vw, 4.25rem);
-  }
-  .hero::after {
-    background: linear-gradient(
-      0deg,
-      rgb(8 25 31 / 92%),
-      rgb(8 25 31 / 55%) 54%,
-      rgb(8 25 31 / 6%)
-    );
+    font-size: clamp(2.55rem, 11vw, 4.15rem);
+    max-width: 13ch;
   }
   .heroBody p {
     margin: 15px 0 21px;

@@ -1,35 +1,25 @@
 .panel {
-  margin: 20px 0 24px;
-  padding: 23px;
+  margin: 16px 0 8px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 10px;
 }
 .heading {
-  display: flex;
-  justify-content: space-between;
-  gap: 18px;
-  align-items: start;
+  min-height: 44px;
+  padding: 11px 15px;
+  color: var(--forest);
+  font-weight: 700;
+  cursor: pointer;
 }
-.heading h3 {
-  font-family: var(--display-font);
-  font-size: 25px;
-  line-height: 1.2;
-  letter-spacing: var(--display-tracking);
-  font-weight: 500;
-  margin: 0 0 7px;
+.body {
+  padding: 0 15px 15px;
 }
-.heading p,
+.intro,
 .message {
   font-size: 13px;
   line-height: 1.5;
   color: var(--muted);
   margin: 0;
-}
-.spark {
-  color: #b48329;
-  font-size: 27px;
-  line-height: 1;
 }
 .choices {
   display: flex;
@@ -141,9 +131,6 @@
   border: 0;
 }
 @media (max-width: 480px) {
-  .panel {
-    padding: 18px;
-  }
   .choices {
     display: grid;
   }

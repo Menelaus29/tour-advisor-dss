@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { usePreferences } from "../preferences";
 import styles from "./budget.module.css";
 import {
@@ -13,12 +20,8 @@ import {
 } from "./what-if";
 
 const VIETNAMESE: Record<string, string> = {
-  "Find a trip that fits": "Tìm chuyến đi phù hợp",
-  "Good trips start": "Chuyến đi đáng nhớ",
-  "with good choices.": "bắt đầu từ lựa chọn phù hợp.",
-  "Plan your trip": "Lên kế hoạch chuyến đi",
-  "Start with the essentials, then refine your search.":
-    "Chọn thông tin cần thiết rồi bổ sung các ưu tiên của bạn.",
+  "Find a tour": "Tìm tour",
+  "Your trip": "Chuyến đi của bạn",
   "Try again": "Thử lại",
   "Where would you like to go?": "Bạn muốn đi đâu?",
   "Within Vietnam": "Trong nước",
@@ -26,8 +29,15 @@ const VIETNAMESE: Record<string, string> = {
   "Departing from": "Điểm khởi hành",
   "Select a departure city": "Chọn điểm khởi hành",
   Destinations: "Điểm đến",
-  "Select places you’d like to visit, or leave blank to explore all.":
-    "Chọn điểm muốn đến hoặc để trống để xem tất cả.",
+  "Any destination": "Mọi điểm đến",
+  "Travelers, dates and preferences": "Số khách, ngày đi và ưu tiên",
+  "Edit search": "Sửa tìm kiếm",
+  "Search used": "Điều kiện đã tìm",
+  "Search again to see results for your new choices.":
+    "Tìm lại để xem kết quả theo điều kiện mới.",
+  "Trip length set": "Đã chọn số ngày",
+  "Travel dates set": "Đã chọn thời gian đi",
+  "Ranking preference set": "Đã chọn ưu tiên",
   "Loading destinations…": "Đang tải điểm đến…",
   "No destinations found.": "Không tìm thấy điểm đến.",
   "Require all selected destinations": "Phải có đủ các điểm đến đã chọn",
@@ -73,31 +83,36 @@ const VIETNAMESE: Record<string, string> = {
   "No tours found": "Không tìm thấy tour",
   "Try a different departure city or broaden your preferences, then search again.":
     "Hãy đổi điểm khởi hành hoặc mở rộng điều kiện tìm kiếm rồi thử lại.",
-  "Adjust your search": "Điều chỉnh tìm kiếm",
-  match: "phù hợp",
-  "For your group": "Giá cả đoàn",
-  Departure: "Khởi hành",
-  "Guest rating": "Đánh giá",
+  "Fit score": "Điểm phù hợp",
+  "Estimated group price": "Giá dự kiến cả đoàn",
+  "Listed departure": "Lịch khởi hành",
+  "Recorded guest rating": "Đánh giá đã ghi nhận",
   Includes: "Có điểm đến",
   "Not included": "Thiếu điểm đến",
   "Standout factors": "Tiêu chí nổi bật",
-  "View with provider": "Xem tại nhà cung cấp",
+  "Check price & availability": "Kiểm tra giá và chỗ trống",
   " (opens in a new tab)": " (mở trong thẻ mới)",
   "Read the provider’s description": "Xem mô tả của nhà cung cấp",
-  "Available departure dates": "Ngày khởi hành phù hợp",
+  "Listed dates matching your search": "Ngày khởi hành theo tiêu chí đã chọn",
   Itinerary: "Lịch trình",
   "Loading itinerary…": "Đang tải lịch trình…",
   "Itinerary details are available from the provider.":
     "Xem lịch trình chi tiết tại nhà cung cấp.",
   "View day details": "Xem chi tiết ngày này",
-  "Tell us what matters to you. We’ll help you compare tours that fit your plans.":
-    "Cho chúng tôi biết điều bạn quan tâm để so sánh các tour phù hợp.",
   "Choose your departure city and any preferences that matter. We’ll bring the best-fitting tours together here.":
     "Chọn điểm khởi hành và những điều bạn quan tâm để xem các tour phù hợp.",
-  "Exact matches appear first. If there are fewer than five, we may widen your search and explain what changed.":
-    "Tour phù hợp với điều kiện ban đầu được xếp trước. Nếu có ít hơn năm tour, hệ thống có thể mở rộng tìm kiếm và giải thích thay đổi.",
-  "Compare match scores within the same group of results. Groups are ordered by whether the search was adjusted and whether all selected destinations match. Tour information comes from providers and may change.":
-    "Chỉ so sánh điểm phù hợp trong cùng một nhóm kết quả. Các nhóm được xếp theo điều kiện tìm kiếm và mức độ khớp điểm đến. Thông tin từ nhà cung cấp có thể thay đổi.",
+  "Matches your search": "Đáp ứng điều kiện tìm kiếm",
+  "Matches some selected stops": "Có một số điểm đến đã chọn",
+  "With adjusted filters": "Tour khi nới điều kiện",
+  "With adjusted filters and fewer stops":
+    "Tour khi nới điều kiện và bớt điểm đến",
+  "How scores and prices work": "Cách tính điểm và giá",
+  "Compare fit scores within each group. The score reflects your preferences and the information available for that tour.":
+    "So sánh điểm phù hợp trong từng nhóm. Điểm dựa trên ưu tiên của bạn và thông tin hiện có về tour.",
+  "Group totals are estimates based on the listed adult price and your party. Confirm the final price, departure, and availability with the provider.":
+    "Giá cả đoàn được ước tính theo giá người lớn và số khách bạn nhập. Hãy xác nhận giá cuối cùng, ngày khởi hành và chỗ trống với nhà cung cấp.",
+  "The catalog lists conflicting durations. Confirm the trip length with the provider.":
+    "Thông tin về số ngày của tour chưa thống nhất. Hãy xác nhận thời lượng với nhà cung cấp.",
   "Next departure": "Chuyến gần nhất",
   "Check with provider": "Liên hệ nhà cung cấp",
   "Adjusted search": "Đã mở rộng tìm kiếm",
@@ -107,7 +122,6 @@ const VIETNAMESE: Record<string, string> = {
   "Hide details": "Ẩn chi tiết",
   "View details": "Xem chi tiết",
   "per adult": "mỗi người lớn",
-  Selected: "Đã chọn",
   Day: "Ngày",
   "Preferred date": "Ngày mong muốn",
   "Preferred month": "Tháng mong muốn",
@@ -122,7 +136,6 @@ const VIETNAMESE: Record<string, string> = {
   "Put more weight on ratings": "Ưu tiên đánh giá",
   "Finding tours…": "Đang tìm tour…",
   "Find my tours": "Tìm tour phù hợp",
-  "A shortlist made around your plans": "Danh sách theo nhu cầu của bạn",
   "Unable to load destinations and departure cities. Check your connection and try again.":
     "Không tải được điểm đến và điểm khởi hành. Hãy kiểm tra kết nối rồi thử lại.",
   "Unable to load the itinerary. Close and reopen the details to try again.":
@@ -228,6 +241,7 @@ type Tour = {
   sourceUrl: string | null;
   durationDays: number | null;
   durationNights: number | null;
+  durationNeedsConfirmation?: boolean;
   adultPrice: number;
   groupPrice: number;
   currency: string;
@@ -254,7 +268,7 @@ const money = (value: number, currency = "VND", language: "en" | "vi" = "en") =>
   new Intl.NumberFormat(language === "vi" ? "vi-VN" : "en-US", {
     style: "currency",
     currency,
-    maximumFractionDigits: 0,
+    maximumFractionDigits: currency === "USD" ? 2 : 0,
   }).format(value);
 const dateLabel = (value: string, language: "en" | "vi" = "en") => {
   const date = new Date(`${value.slice(0, 10)}T00:00:00`);
@@ -277,6 +291,29 @@ const safeUrl = (value: string | null) => {
     return undefined;
   }
 };
+
+const searchText = (value: string) =>
+  value
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replaceAll("đ", "d");
+
+const travelerCount = (count: number, language: "en" | "vi") =>
+  language === "vi"
+    ? `${count} khách`
+    : `${count} ${count === 1 ? "traveler" : "travelers"}`;
+
+const resultGroups = [
+  { title: "Matches your search", relaxed: false, partial: false },
+  { title: "Matches some selected stops", relaxed: false, partial: true },
+  { title: "With adjusted filters", relaxed: true, partial: false },
+  {
+    title: "With adjusted filters and fewer stops",
+    relaxed: true,
+    partial: true,
+  },
+] as const;
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init);
@@ -305,6 +342,8 @@ function TourCard({ tour, budget }: { tour: Tour; budget: number | null }) {
   const [itinerary, setItinerary] = useState<Itinerary | null>(null);
   const [detailError, setDetailError] = useState("");
   const [detailLoading, setDetailLoading] = useState(false);
+  const [failedImage, setFailedImage] = useState<string>();
+  const detailId = useId();
   const sourceUrl = safeUrl(tour.sourceUrl);
   const imageUrl = safeUrl(tour.imageUrl);
   const nextDate = tour.scheduleLabel?.match(
@@ -336,10 +375,16 @@ function TourCard({ tour, budget }: { tour: Tour; budget: number | null }) {
 
   return (
     <article className="tour-card">
-      {imageUrl && (
+      {imageUrl && imageUrl !== failedImage && (
         <div className="tour-photo">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={imageUrl} alt="" loading="lazy" />
+          <img
+            src={imageUrl}
+            alt=""
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            onError={() => setFailedImage(imageUrl)}
+          />
         </div>
       )}
       <div className="tour-content">
@@ -353,18 +398,18 @@ function TourCard({ tour, budget }: { tour: Tour; budget: number | null }) {
                 : tour.durationDays === 1
                   ? "day"
                   : "days"}
-              {tour.durationNights !== null
+              {tour.durationNights !== null && tour.durationNights > 0
                 ? `, ${tour.durationNights} ${language === "vi" ? "đêm" : tour.durationNights === 1 ? "night" : "nights"}`
                 : ""}
             </span>
           )}
         </div>
         <div className="tour-title-row">
-          <h3>{tour.name}</h3>
+          <h4>{tour.name}</h4>
           {tour.matchScore !== null && (
             <div className="score">
-              <strong>{Math.round(tour.matchScore * 100)}%</strong>
-              <span>{t("match")}</span>
+              <strong>{Math.round(tour.matchScore * 100)}/100</strong>
+              <span>{t("Fit score")}</span>
             </div>
           )}
         </div>
@@ -376,9 +421,16 @@ function TourCard({ tour, budget }: { tour: Tour; budget: number | null }) {
               .join("; ")}
           </div>
         )}
+        {tour.durationNeedsConfirmation && (
+          <p className="relaxed-label">
+            {t(
+              "The catalog lists conflicting durations. Confirm the trip length with the provider.",
+            )}
+          </p>
+        )}
         <div className="tour-facts">
           <div>
-            <span>{t("For your group")}</span>
+            <span>{t("Estimated group price")}</span>
             <strong>{formatMoney(tour.groupPrice, tour.currency)}</strong>
             <small>
               {formatMoney(tour.adultPrice, tour.currency)} {t("per adult")}
@@ -393,7 +445,7 @@ function TourCard({ tour, budget }: { tour: Tour; budget: number | null }) {
             )}
           </div>
           <div>
-            <span>{t("Departure")}</span>
+            <span>{t("Listed departure")}</span>
             <strong>
               {tour.departureDate
                 ? formatDate(tour.departureDate)
@@ -404,7 +456,7 @@ function TourCard({ tour, budget }: { tour: Tour; budget: number | null }) {
             </strong>
           </div>
           <div>
-            <span>{t("Guest rating")}</span>
+            <span>{t("Recorded guest rating")}</span>
             <strong>
               {tour.rating !== null && tour.ratingCount > 0
                 ? `${tour.rating.toLocaleString(language === "vi" ? "vi-VN" : "en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / 5`
@@ -453,6 +505,7 @@ function TourCard({ tour, budget }: { tour: Tour; budget: number | null }) {
             className="text-button"
             type="button"
             aria-expanded={open}
+            aria-controls={open ? detailId : undefined}
             onClick={toggleDetails}
           >
             {open ? t("Hide details") : t("View details")}
@@ -465,14 +518,14 @@ function TourCard({ tour, budget }: { tour: Tour; budget: number | null }) {
               target="_blank"
               rel="noopener noreferrer"
             >
-              {t("View with provider")}
+              {t("Check price & availability")}
               <span aria-hidden="true">↗</span>
               <span className="sr-only">{t(" (opens in a new tab)")}</span>
             </a>
           )}
         </div>
         {open && (
-          <div className="details">
+          <div className="details" id={detailId}>
             {tour.description && (
               <details className="provider-description">
                 <summary>{t("Read the provider’s description")}</summary>
@@ -481,11 +534,11 @@ function TourCard({ tour, budget }: { tour: Tour; budget: number | null }) {
             )}
             {tour.departureDates.length > 0 && (
               <div>
-                <h4>{t("Available departure dates")}</h4>
+                <h5>{t("Listed dates matching your search")}</h5>
                 <p>{tour.departureDates.map(formatDate).join(" · ")}</p>
               </div>
             )}
-            <h4>{t("Itinerary")}</h4>
+            <h5>{t("Itinerary")}</h5>
             {detailLoading && <p role="status">{t("Loading itinerary…")}</p>}
             {detailError && <p role="alert">{t(detailError)}</p>}
             {itinerary && itinerary.length === 0 && (
@@ -555,6 +608,20 @@ export default function Finder() {
   const [status, setStatus] = useState("");
   const results = completedSearch?.results ?? null;
   const searchedBudget = completedSearch?.request.budget ?? null;
+  const searchChanged =
+    completedSearch?.revision !== revision && !!completedSearch;
+  const preferencesSummary = [
+    travelerCount(adults + children + infants, language),
+    durationSet && t("Trip length set"),
+    dateMode !== "any" && t("Travel dates set"),
+    profile !== "balanced" && t("Ranking preference set"),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const search = completedSearch?.request;
+  const searchedPlaces = search?.destinationIds.map(
+    (id) => catalog?.destinations.find((place) => place.id === id)?.name ?? id,
+  );
 
   useEffect(() => {
     if (budgetCurrency !== "USD") return;
@@ -613,7 +680,9 @@ export default function Finder() {
 
   useEffect(() => {
     const controller = new AbortController();
-    api<Catalog>("/api/catalog", { signal: controller.signal })
+    api<Catalog>("/api/catalog", {
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(55_000)]),
+    })
       .then((value) => {
         setCatalog(value);
         setCatalogError("");
@@ -662,15 +731,12 @@ export default function Finder() {
       [],
     [catalog, scope],
   );
-  const filteredDestinations = useMemo(
-    () =>
-      destinations.filter((place) =>
-        place.name
-          .toLocaleLowerCase()
-          .includes(destinationSearch.trim().toLocaleLowerCase()),
-      ),
-    [destinations, destinationSearch],
-  );
+  const filteredDestinations = useMemo(() => {
+    const query = searchText(destinationSearch.trim());
+    return destinations.filter((place) =>
+      searchText(place.name).includes(query),
+    );
+  }, [destinations, destinationSearch]);
   const selectedNames = destinations
     .filter((place) => destinationIds.includes(place.id))
     .map((place) => place.name);
@@ -686,14 +752,31 @@ export default function Finder() {
     setOrigin("");
     setDestinationIds([]);
     setDestinationSearch("");
+    setRequireAll(false);
+  }
+
+  function showResults() {
+    document.getElementById("results-heading")?.focus({ preventScroll: true });
+    document.getElementById("results")?.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
+      block: "start",
+    });
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (loading) return;
     const travelDate =
       new FormData(event.currentTarget).get("travelDate")?.toString() ?? "";
     setSearchError("");
     if (durationSet && minDays > maxDays) {
+      const preferences = document.getElementById(
+        "trip-preferences",
+      ) as HTMLDetailsElement | null;
+      if (preferences) preferences.open = true;
+      document.getElementById("minimum-days")?.focus();
       setSearchError(
         "The minimum trip length must be less than or equal to the maximum.",
       );
@@ -730,7 +813,7 @@ export default function Finder() {
         ? { travelDate, ...(dateMode === "date" ? { flexDays } : {}) }
         : {}),
       profile,
-      requireAll,
+      requireAll: destinationIds.length > 1 && requireAll,
     };
     const submittedRevision = revisionRef.current;
     const budgetRate =
@@ -742,6 +825,7 @@ export default function Finder() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(request),
+        signal: AbortSignal.timeout(55_000),
       });
       setCompletedSearch({
         request,
@@ -756,17 +840,14 @@ export default function Finder() {
           ? `${value.totalCount} ${value.totalCount === 1 ? "tour" : "tours"} found.`
           : "No matching tours found.",
       );
-      document.getElementById("results")?.scrollIntoView({
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? "instant"
-          : "smooth",
-        block: "start",
-      });
+      if (revisionRef.current === submittedRevision) showResults();
     } catch (error) {
       setSearchError(
-        error instanceof Error
+        error instanceof Error &&
+          error.name !== "TimeoutError" &&
+          !(error instanceof TypeError)
           ? error.message
-          : "Unable to find tours. Check your connection and try again.",
+          : "The request could not be completed. Check your connection and try again.",
       );
       setStatus("");
     } finally {
@@ -797,35 +878,22 @@ export default function Finder() {
         ? `${preview.results.totalCount} ${preview.results.totalCount === 1 ? "tour" : "tours"} found.`
         : "No matching tours found.",
     );
-    document.getElementById("results-heading")?.focus({ preventScroll: true });
+    showResults();
   }
 
   return (
     <>
-      <main id="main-content" className="page-shell">
+      <main id="main-content" tabIndex={-1} className="page-shell">
         <div className="intro">
-          <div>
-            <p className="intro-kicker">{t("Find a trip that fits")}</p>
-            <h1>
-              {t("Good trips start")}
-              <br />
-              {t("with good choices.")}
-            </h1>
-            <p className="intro-copy">
-              {t(
-                "Tell us what matters to you. We’ll help you compare tours that fit your plans.",
-              )}
-            </p>
-          </div>
+          <h1>{t("Find a tour")}</h1>
         </div>
         <div className="workspace">
           <section className="search-panel" aria-labelledby="search-heading">
             <div className="section-heading">
               <div>
-                <h2 id="search-heading">{t("Plan your trip")}</h2>
-                <p>
-                  {t("Start with the essentials, then refine your search.")}
-                </p>
+                <h2 id="search-heading" tabIndex={-1}>
+                  {t("Your trip")}
+                </h2>
               </div>
             </div>
             {catalogError && (
@@ -845,6 +913,12 @@ export default function Finder() {
             )}
             <form
               onSubmit={submit}
+              onInvalidCapture={(event) => {
+                const details = (
+                  event.target as HTMLElement
+                ).closest<HTMLDetailsElement>("details");
+                if (details) details.open = true;
+              }}
               onChange={(event) => {
                 if ((event.target as HTMLElement).id === "destination-search")
                   return;
@@ -897,120 +971,77 @@ export default function Finder() {
                   ))}
                 </select>
               </div>
-              <div className="field">
-                <label htmlFor="destination-search">{t("Destinations")}</label>
-                <p className="help">
-                  {t(
-                    "Select places you’d like to visit, or leave blank to explore all.",
-                  )}
-                </p>
-                <input
-                  id="destination-search"
-                  type="search"
-                  value={destinationSearch}
-                  onChange={(event) => setDestinationSearch(event.target.value)}
-                  placeholder={t("Search destinations")}
-                />
-                <div
-                  className="destination-list"
-                  role="group"
-                  aria-label={t("Choose destinations")}
-                >
-                  {!catalog && !catalogError && (
-                    <p className="option-message">
-                      {t("Loading destinations…")}
-                    </p>
-                  )}
-                  {catalog && filteredDestinations.length === 0 && (
-                    <p className="option-message">
-                      {t("No destinations found.")}
-                    </p>
-                  )}
-                  {filteredDestinations.map((place) => (
-                    <label className="destination-option" key={place.id}>
+              <details className="form-disclosure">
+                <summary>
+                  <strong>{t("Destinations")}</strong>
+                  <span className="disclosure-description">
+                    {selectedNames.length
+                      ? selectedNames.join(", ")
+                      : t("Any destination")}
+                  </span>
+                </summary>
+                <div className="disclosure-body field">
+                  <label className="sr-only" htmlFor="destination-search">
+                    {t("Search destinations")}
+                  </label>
+                  <input
+                    id="destination-search"
+                    type="search"
+                    value={destinationSearch}
+                    onChange={(event) =>
+                      setDestinationSearch(event.target.value)
+                    }
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") event.preventDefault();
+                    }}
+                    placeholder={t("Search destinations")}
+                  />
+                  <div
+                    className="destination-list"
+                    role="group"
+                    aria-label={t("Choose destinations")}
+                  >
+                    {!catalog && !catalogError && (
+                      <p className="option-message">
+                        {t("Loading destinations…")}
+                      </p>
+                    )}
+                    {catalog && filteredDestinations.length === 0 && (
+                      <p className="option-message">
+                        {t("No destinations found.")}
+                      </p>
+                    )}
+                    {filteredDestinations.map((place) => (
+                      <label className="destination-option" key={place.id}>
+                        <input
+                          type="checkbox"
+                          checked={destinationIds.includes(place.id)}
+                          onChange={(event) =>
+                            setDestinationIds((current) =>
+                              event.target.checked
+                                ? [...current, place.id]
+                                : current.filter((id) => id !== place.id),
+                            )
+                          }
+                        />
+                        <span>{place.name}</span>
+                      </label>
+                    ))}
+                  </div>
+                  {destinationIds.length > 1 && (
+                    <label className="check-row">
                       <input
                         type="checkbox"
-                        checked={destinationIds.includes(place.id)}
+                        checked={requireAll}
                         onChange={(event) =>
-                          setDestinationIds((current) =>
-                            event.target.checked
-                              ? [...current, place.id]
-                              : current.filter((id) => id !== place.id),
-                          )
+                          setRequireAll(event.target.checked)
                         }
                       />
-                      <span>{place.name}</span>
+                      <span>{t("Require all selected destinations")}</span>
                     </label>
-                  ))}
+                  )}
                 </div>
-                {selectedNames.length > 0 && (
-                  <p className="selected-summary">
-                    {t("Selected")}: {selectedNames.join(", ")}
-                  </p>
-                )}
-                {destinationIds.length > 1 && (
-                  <label className="check-row">
-                    <input
-                      type="checkbox"
-                      checked={requireAll}
-                      onChange={(event) => setRequireAll(event.target.checked)}
-                    />
-                    <span>{t("Require all selected destinations")}</span>
-                  </label>
-                )}
-              </div>
-              <fieldset className="field-group">
-                <legend>{t("Who’s travelling?")}</legend>
-                <p className="help">
-                  {t("Group pricing uses the age categories below.")}
-                </p>
-                <div className="travellers">
-                  <label>
-                    {t("Adults")}
-                    <span className={styles.required} aria-hidden="true">
-                      {" "}
-                      *
-                    </span>
-                    <small>{t("Over 12")}</small>
-                    <input
-                      type="number"
-                      min="1"
-                      step="1"
-                      required
-                      value={adults}
-                      onChange={(event) =>
-                        setAdults(Number(event.target.value))
-                      }
-                    />
-                  </label>
-                  <label>
-                    {t("Children")}
-                    <small>{t("Ages 5–12")}</small>
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={children}
-                      onChange={(event) =>
-                        setChildren(Number(event.target.value))
-                      }
-                    />
-                  </label>
-                  <label>
-                    {t("Infants")}
-                    <small>{t("Under 5")}</small>
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={infants}
-                      onChange={(event) =>
-                        setInfants(Number(event.target.value))
-                      }
-                    />
-                  </label>
-                </div>
-              </fieldset>
+              </details>
               <div className="field">
                 <label htmlFor="budget">{t("Total group budget")}</label>
                 <div className={styles.budgetRow}>
@@ -1082,173 +1113,240 @@ export default function Finder() {
                     </div>
                   )}
               </div>
-              <fieldset className="field-group">
-                <legend>{t("Trip length")}</legend>
-                <label className="check-row">
-                  <input
-                    type="checkbox"
-                    checked={durationSet}
-                    onChange={(event) => setDurationSet(event.target.checked)}
-                  />
-                  <span>{t("Choose a range of days")}</span>
-                </label>
-                {durationSet && (
-                  <div className="two-fields">
-                    <label>
-                      {t("Minimum days")}
-                      <span className={styles.required} aria-hidden="true">
-                        {" "}
-                        *
-                      </span>
-                      <input
-                        type="number"
-                        min="1"
-                        max="15"
-                        required
-                        value={minDays}
-                        onChange={(event) =>
-                          setMinDays(Number(event.target.value))
-                        }
-                      />
-                    </label>
-                    <label>
-                      {t("Maximum days")}
-                      <span className={styles.required} aria-hidden="true">
-                        {" "}
-                        *
-                      </span>
-                      <input
-                        type="number"
-                        min="1"
-                        max="15"
-                        required
-                        value={maxDays}
-                        onChange={(event) =>
-                          setMaxDays(Number(event.target.value))
-                        }
-                      />
-                    </label>
-                  </div>
-                )}
-              </fieldset>
-              <fieldset className="field-group">
-                <legend>{t("When would you like to go?")}</legend>
-                <div className="segmented three">
-                  <label>
-                    <input
-                      type="radio"
-                      name="date-mode"
-                      checked={dateMode === "any"}
-                      onChange={() => setDateMode("any")}
-                    />
-                    <span>{t("Any time")}</span>
-                  </label>
-                  <label>
-                    <input
-                      type="radio"
-                      name="date-mode"
-                      checked={dateMode === "date"}
-                      onChange={() => setDateMode("date")}
-                    />
-                    <span>{t("Exact date")}</span>
-                  </label>
-                  <label>
-                    <input
-                      type="radio"
-                      name="date-mode"
-                      checked={dateMode === "month"}
-                      onChange={() => setDateMode("month")}
-                    />
-                    <span>{t("Month")}</span>
-                  </label>
-                </div>
-                {dateMode !== "any" && (
-                  <div className="two-fields dates">
-                    <label>
-                      {dateMode === "date"
-                        ? t("Preferred date")
-                        : t("Preferred month")}
-                      <span className={styles.required} aria-hidden="true">
-                        {" "}
-                        *
-                      </span>
-                      <input
-                        key={dateMode}
-                        name="travelDate"
-                        type={dateMode === "date" ? "date" : "month"}
-                        min={
-                          dateMode === "date"
-                            ? vietnamToday
-                            : vietnamToday.slice(0, 7)
-                        }
-                        required
-                      />
-                    </label>
-                    {dateMode === "date" && (
+              <details id="trip-preferences" className="form-disclosure">
+                <summary>
+                  <strong>{t("Travelers, dates and preferences")}</strong>
+                  <span className="disclosure-description">
+                    {preferencesSummary}
+                  </span>
+                </summary>
+                <div className="disclosure-body">
+                  <fieldset className="field-group">
+                    <legend>{t("Who’s travelling?")}</legend>
+                    <p className="help">
+                      {t("Group pricing uses the age categories below.")}
+                    </p>
+                    <div className="travellers">
                       <label>
-                        {t("Flexibility")}
-                        <select
-                          value={flexDays}
+                        {t("Adults")}
+                        <span className={styles.required} aria-hidden="true">
+                          {" "}
+                          *
+                        </span>
+                        <small>{t("Over 12")}</small>
+                        <input
+                          type="number"
+                          min="1"
+                          step="1"
+                          required
+                          value={adults}
                           onChange={(event) =>
-                            setFlexDays(Number(event.target.value))
+                            setAdults(Number(event.target.value))
                           }
-                        >
-                          <option value={0}>{t("Exact date")}</option>
-                          <option value={3}>{t("± 3 days")}</option>
-                          <option value={7}>{t("± 7 days")}</option>
-                          <option value={15}>{t("± 15 days")}</option>
-                        </select>
+                        />
                       </label>
-                    )}
-                  </div>
-                )}
-              </fieldset>
-              <fieldset className="field-group priority">
-                <legend>{t("What matters most?")}</legend>
-                <p className="help">
-                  {t("This determines how your matching tours are ranked.")}
-                </p>
-                <div className="priority-options">
-                  {(
-                    [
-                      {
-                        id: "balanced",
-                        title: t("A bit of everything"),
-                        description: t("Balance destination and price"),
-                      },
-                      {
-                        id: "economy",
-                        title: t("Save money"),
-                        description: t("Put more weight on price"),
-                      },
-                      {
-                        id: "quality",
-                        title: t("Guest experience"),
-                        description: t("Put more weight on ratings"),
-                      },
-                    ] as const
-                  ).map((option) => (
-                    <label key={option.id}>
+                      <label>
+                        {t("Children")}
+                        <small>{t("Ages 5–12")}</small>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={children}
+                          onChange={(event) =>
+                            setChildren(Number(event.target.value))
+                          }
+                        />
+                      </label>
+                      <label>
+                        {t("Infants")}
+                        <small>{t("Under 5")}</small>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={infants}
+                          onChange={(event) =>
+                            setInfants(Number(event.target.value))
+                          }
+                        />
+                      </label>
+                    </div>
+                  </fieldset>
+                  <fieldset className="field-group">
+                    <legend>{t("Trip length")}</legend>
+                    <label className="check-row">
                       <input
-                        type="radio"
-                        name="profile"
-                        value={option.id}
-                        checked={profile === option.id}
-                        onChange={() => setProfile(option.id)}
+                        type="checkbox"
+                        checked={durationSet}
+                        onChange={(event) =>
+                          setDurationSet(event.target.checked)
+                        }
                       />
-                      <span>
-                        <strong>{option.title}</strong>
-                        <small>{option.description}</small>
-                      </span>
+                      <span>{t("Choose a range of days")}</span>
                     </label>
-                  ))}
+                    {durationSet && (
+                      <div className="two-fields">
+                        <label>
+                          {t("Minimum days")}
+                          <span className={styles.required} aria-hidden="true">
+                            {" "}
+                            *
+                          </span>
+                          <input
+                            id="minimum-days"
+                            type="number"
+                            min="1"
+                            max="15"
+                            required
+                            value={minDays}
+                            onChange={(event) =>
+                              setMinDays(Number(event.target.value))
+                            }
+                          />
+                        </label>
+                        <label>
+                          {t("Maximum days")}
+                          <span className={styles.required} aria-hidden="true">
+                            {" "}
+                            *
+                          </span>
+                          <input
+                            type="number"
+                            min="1"
+                            max="15"
+                            required
+                            value={maxDays}
+                            onChange={(event) =>
+                              setMaxDays(Number(event.target.value))
+                            }
+                          />
+                        </label>
+                      </div>
+                    )}
+                  </fieldset>
+                  <fieldset className="field-group">
+                    <legend>{t("When would you like to go?")}</legend>
+                    <div className="segmented three">
+                      <label>
+                        <input
+                          type="radio"
+                          name="date-mode"
+                          checked={dateMode === "any"}
+                          onChange={() => setDateMode("any")}
+                        />
+                        <span>{t("Any time")}</span>
+                      </label>
+                      <label>
+                        <input
+                          type="radio"
+                          name="date-mode"
+                          checked={dateMode === "date"}
+                          onChange={() => setDateMode("date")}
+                        />
+                        <span>{t("Exact date")}</span>
+                      </label>
+                      <label>
+                        <input
+                          type="radio"
+                          name="date-mode"
+                          checked={dateMode === "month"}
+                          onChange={() => setDateMode("month")}
+                        />
+                        <span>{t("Month")}</span>
+                      </label>
+                    </div>
+                    {dateMode !== "any" && (
+                      <div className="two-fields dates">
+                        <label>
+                          {dateMode === "date"
+                            ? t("Preferred date")
+                            : t("Preferred month")}
+                          <span className={styles.required} aria-hidden="true">
+                            {" "}
+                            *
+                          </span>
+                          <input
+                            key={dateMode}
+                            name="travelDate"
+                            type={dateMode === "date" ? "date" : "month"}
+                            min={
+                              dateMode === "date"
+                                ? vietnamToday
+                                : vietnamToday.slice(0, 7)
+                            }
+                            required
+                          />
+                        </label>
+                        {dateMode === "date" && (
+                          <label>
+                            {t("Flexibility")}
+                            <select
+                              value={flexDays}
+                              onChange={(event) =>
+                                setFlexDays(Number(event.target.value))
+                              }
+                            >
+                              <option value={0}>{t("Exact date")}</option>
+                              <option value={3}>{t("± 3 days")}</option>
+                              <option value={7}>{t("± 7 days")}</option>
+                              <option value={15}>{t("± 15 days")}</option>
+                            </select>
+                          </label>
+                        )}
+                      </div>
+                    )}
+                  </fieldset>
+                  <fieldset className="field-group priority">
+                    <legend>{t("What matters most?")}</legend>
+                    <p className="help">
+                      {t("This determines how your matching tours are ranked.")}
+                    </p>
+                    <div className="priority-options">
+                      {(
+                        [
+                          {
+                            id: "balanced",
+                            title: t("A bit of everything"),
+                            description: t("Balance destination and price"),
+                          },
+                          {
+                            id: "economy",
+                            title: t("Save money"),
+                            description: t("Put more weight on price"),
+                          },
+                          {
+                            id: "quality",
+                            title: t("Guest experience"),
+                            description: t("Put more weight on ratings"),
+                          },
+                        ] as const
+                      ).map((option) => (
+                        <label key={option.id}>
+                          <input
+                            type="radio"
+                            name="profile"
+                            value={option.id}
+                            checked={profile === option.id}
+                            onChange={() => setProfile(option.id)}
+                          />
+                          <span>
+                            <strong>{option.title}</strong>
+                            <small>{option.description}</small>
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                    {profile === "economy" && !budget && (
+                      <p className="priority-reminder">
+                        {t(
+                          "Add a group budget to include price in the ranking.",
+                        )}
+                      </p>
+                    )}
+                  </fieldset>
                 </div>
-                {profile === "economy" && !budget && (
-                  <p className="priority-reminder">
-                    {t("Add a group budget to include price in the ranking.")}
-                  </p>
-                )}
-              </fieldset>
+              </details>
               {searchError && (
                 <div className="notice error" role="alert">
                   {translateError(searchError, language)}
@@ -1274,15 +1372,15 @@ export default function Finder() {
                 <h2 id="results-heading" tabIndex={-1}>
                   {t("Your recommendations")}
                 </h2>
-                <p>
-                  {results
-                    ? language === "vi"
+                {results && (
+                  <p>
+                    {language === "vi"
                       ? `Tìm thấy ${results.totalCount} tour`
-                      : `${results.totalCount} ${results.totalCount === 1 ? "tour" : "tours"} found for your search`
-                    : t("A shortlist made around your plans")}
-                </p>
+                      : `${results.totalCount} ${results.totalCount === 1 ? "tour" : "tours"} found`}
+                  </p>
+                )}
               </div>
-              {results && (
+              {results && results.totalCount > results.results.length && (
                 <span className="result-count">
                   {language === "vi"
                     ? `Hiển thị ${results.results.length}`
@@ -1293,6 +1391,71 @@ export default function Finder() {
             <div className="sr-only" role="status" aria-live="polite">
               {translateStatus(status, language)}
             </div>
+            {!loading && search && (
+              <div className="results-context">
+                <ul className="search-criteria" aria-label={t("Search used")}>
+                  <li>
+                    {language === "vi"
+                      ? `Từ ${search.origin}`
+                      : `From ${search.origin}`}
+                  </li>
+                  {!!searchedPlaces?.length && (
+                    <li>{searchedPlaces.join(", ")}</li>
+                  )}
+                  <li>
+                    {travelerCount(
+                      search.adults + search.children + search.infants,
+                      language,
+                    )}
+                  </li>
+                  {completedSearch?.budgetInput && (
+                    <li>
+                      {language === "vi" ? "Tối đa " : "Up to "}
+                      {money(
+                        Number(completedSearch.budgetInput),
+                        completedSearch.budgetCurrency,
+                        language,
+                      )}
+                    </li>
+                  )}
+                  {search.minDays !== undefined && (
+                    <li>
+                      {search.minDays === search.maxDays
+                        ? search.minDays
+                        : `${search.minDays}–${search.maxDays}`}
+                      {language === "vi"
+                        ? " ngày"
+                        : search.maxDays === 1
+                          ? " day"
+                          : " days"}
+                    </li>
+                  )}
+                  {search.travelDate && (
+                    <li>
+                      {search.travelDate.length === 7
+                        ? new Intl.DateTimeFormat(
+                            language === "vi" ? "vi-VN" : "en-GB",
+                            {
+                              month: "long",
+                              year: "numeric",
+                            },
+                          ).format(new Date(`${search.travelDate}-01T00:00:00`))
+                        : dateLabel(search.travelDate, language)}
+                      {!!search.flexDays &&
+                        ` ±${search.flexDays} ${language === "vi" ? "ngày" : "days"}`}
+                    </li>
+                  )}
+                </ul>
+                <a href="#search-heading" className="inline-link">
+                  {t("Edit search")}
+                </a>
+                {searchChanged && (
+                  <p role="status">
+                    {t("Search again to see results for your new choices.")}
+                  </p>
+                )}
+              </div>
+            )}
             {!loading && completedSearch && (
               <WhatIf
                 key={completedSearch.revision}
@@ -1303,13 +1466,7 @@ export default function Finder() {
               />
             )}
             {!results && !loading && (
-              <div className="welcome-state">
-                <div className="welcome-art" aria-hidden="true">
-                  <span className="sun"></span>
-                  <span className="land land-one"></span>
-                  <span className="land land-two"></span>
-                  <span className="land land-three"></span>
-                </div>
+              <div className="state-message">
                 <h3>{t("Your shortlist will appear here")}</h3>
                 <p>
                   {t(
@@ -1333,34 +1490,50 @@ export default function Finder() {
                     "Try a different departure city or broaden your preferences, then search again.",
                   )}
                 </p>
-                <a href="#search-heading" className="inline-link">
-                  {t("Adjust your search")}
-                </a>
               </div>
             )}
             {!loading && results && results.results.length > 0 && (
               <>
-                <div className="results-guidance">
+                <details className="results-method">
+                  <summary>{t("How scores and prices work")}</summary>
                   <p>
                     {t(
-                      "Exact matches appear first. If there are fewer than five, we may widen your search and explain what changed.",
+                      "Compare fit scores within each group. The score reflects your preferences and the information available for that tour.",
                     )}
                   </p>
-                </div>
-                <div className="result-list">
-                  {results.results.map((tour) => (
-                    <TourCard
-                      key={tour.id}
-                      tour={tour}
-                      budget={searchedBudget}
-                    />
-                  ))}
-                </div>
-                <p className="score-note">
-                  {t(
-                    "Compare match scores within the same group of results. Groups are ordered by whether the search was adjusted and whether all selected destinations match. Tour information comes from providers and may change.",
-                  )}
-                </p>
+                  <p>
+                    {t(
+                      "Group totals are estimates based on the listed adult price and your party. Confirm the final price, departure, and availability with the provider.",
+                    )}
+                  </p>
+                </details>
+                {resultGroups.map(({ title, relaxed, partial }) => {
+                  const tours = results.results.filter(
+                    (tour) =>
+                      tour.relaxed === relaxed &&
+                      tour.missingDestinations.length > 0 === partial,
+                  );
+                  return (
+                    tours.length > 0 && (
+                      <section
+                        className="result-group"
+                        key={title}
+                        aria-label={t(title)}
+                      >
+                        <h3>{t(title)}</h3>
+                        <div className="result-list">
+                          {tours.map((tour) => (
+                            <TourCard
+                              key={tour.id}
+                              tour={tour}
+                              budget={searchedBudget}
+                            />
+                          ))}
+                        </div>
+                      </section>
+                    )
+                  );
+                })}
               </>
             )}
           </section>

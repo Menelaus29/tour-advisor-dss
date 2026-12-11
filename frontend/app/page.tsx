@@ -8,18 +8,18 @@ import styles from "./landing.module.css";
 
 const copy = {
   en: {
-    headline: "Find a tour that fits.",
+    headline: "Find your kind of tour.",
     intro:
-      "Compare packaged tours by where you want to go, when you can travel, and what you want to spend.",
+      "Compare group prices, departure dates, and itineraries for tours in Vietnam and abroad.",
     find: "Find my tour",
     explore: "Explore destinations",
     bay: "Hạ Long Bay, Vietnam",
-    guide: "Choose a place and see where it takes you.",
+    guide: "Choose a place to start a search with that destination selected.",
     choosePlace: "Choose a destination",
-    findHere: "Find tours",
+    findHere: (place: string) => `Find tours to ${place}`,
     learnTitle: "See why each tour fits",
     learnBody:
-      "Set your preferences and compare group prices, departure dates, and destinations at a glance. Each recommendation shows what matches and where there’s room to be flexible.",
+      "See which tours meet your plans and where a different date or budget opens up more choices. When you find one you like, confirm the details with the provider.",
     photoInfo: "About these photos",
     photoCredits: "Photographer and license information",
     places: [
@@ -61,16 +61,16 @@ const copy = {
   vi: {
     headline: "Tìm tour hợp với bạn",
     intro:
-      "So sánh các tour trọn gói theo điểm đến, thời gian và ngân sách của bạn.",
+      "So sánh giá cho cả đoàn, ngày khởi hành và lịch trình tour trong nước và quốc tế.",
     find: "Tìm tour",
     explore: "Khám phá điểm đến",
     bay: "Vịnh Hạ Long, Việt Nam",
-    guide: "Chọn một nơi bạn muốn khám phá.",
+    guide: "Chọn điểm đến để bắt đầu tìm tour.",
     choosePlace: "Chọn điểm đến",
-    findHere: "Tìm tour",
+    findHere: (place: string) => `Tìm tour đi ${place}`,
     learnTitle: "Xem vì sao tour phù hợp",
     learnBody:
-      "Chọn tiêu chí của bạn rồi so sánh giá cho cả đoàn, ngày khởi hành và các điểm đến. Mỗi gợi ý cho biết tour đáp ứng những tiêu chí nào và bạn có thể linh hoạt ở đâu.",
+      "Xem tour nào hợp với kế hoạch của bạn và liệu đổi ngày hay ngân sách có thêm lựa chọn không. Khi tìm được tour ưng ý, hãy xác nhận thông tin với nhà cung cấp.",
     photoInfo: "Thông tin ảnh",
     photoCredits: "Tác giả và giấy phép sử dụng ảnh",
     places: [
@@ -160,15 +160,6 @@ export default function Home() {
   return (
     <main id="main-content" tabIndex={-1} className={styles.landing}>
       <section className={styles.hero} aria-labelledby="hero-title">
-        <DestinationPhoto
-          destination={places[0].image}
-          alt={text.places[0].imageAlt}
-          nightAlt={text.places[0].nightAlt}
-          className={styles.heroPhoto}
-          fill
-          sizes="(min-width: 1472px) 1376px, 100vw"
-          fetchPriority="high"
-        />
         <div className={styles.heroBody} data-enter>
           <h1 id="hero-title">{text.headline}</h1>
           <p>{text.intro}</p>
@@ -183,10 +174,21 @@ export default function Home() {
             </a>
           </div>
         </div>
-        <Link className={styles.photoLocation} href={finderUrl("Hạ Long")}>
-          {text.bay}
-          <span aria-hidden="true">↗</span>
-        </Link>
+        <div className={styles.heroFrame}>
+          <DestinationPhoto
+            destination={places[0].image}
+            alt={text.places[0].imageAlt}
+            nightAlt={text.places[0].nightAlt}
+            className={styles.heroPhoto}
+            fill
+            sizes="(min-width: 1440px) 803px, (min-width: 761px) 56vw, 100vw"
+            fetchPriority="high"
+          />
+          <Link className={styles.photoLocation} href={finderUrl("Hạ Long")}>
+            {text.bay}
+            <span aria-hidden="true">↗</span>
+          </Link>
+        </div>
       </section>
 
       <section
@@ -252,7 +254,9 @@ export default function Home() {
                 className={styles.featureLink}
                 href={finderUrl(place.destination, place.scope)}
               >
-                {text.findHere}
+                {text.findHere(
+                  place.destination === "Pháp" ? label.location : label.title,
+                )}
                 <span aria-hidden="true">↗</span>
               </Link>
             </div>

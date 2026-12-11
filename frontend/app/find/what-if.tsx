@@ -184,97 +184,92 @@ export function WhatIf<T>({
       ? previewMatches.filter((tour) => !previousIds.has(tour.id)).slice(0, 3)
       : [];
   return (
-    <section className={styles.panel} aria-labelledby="what-if-title">
-      <div className={styles.heading}>
-        <div>
-          <h3 id="what-if-title">{text.title}</h3>
-          <p>{text.intro}</p>
-        </div>
-        <span className={styles.spark} aria-hidden="true">
-          ✳
-        </span>
-      </div>
-      {scenarios.length === 0 ? (
-        <p className={styles.message}>{text.none}</p>
-      ) : (
-        <div className={styles.choices} role="group" aria-label={text.title}>
-          {scenarios.map((scenario) => (
+    <details className={styles.panel} open={search.results.totalCount === 0}>
+      <summary className={styles.heading}>{text.title}</summary>
+      <div className={styles.body}>
+        <p className={styles.intro}>{text.intro}</p>
+        {scenarios.length === 0 ? (
+          <p className={styles.message}>{text.none}</p>
+        ) : (
+          <div className={styles.choices} role="group" aria-label={text.title}>
+            {scenarios.map((scenario) => (
+              <button
+                type="button"
+                key={scenario}
+                className={styles.choice}
+                aria-pressed={selected === scenario}
+                disabled={changed}
+                onClick={() => void run(scenario)}
+              >
+                {text[scenario]}
+                {scenario === "duration"
+                  ? ` (${request.maxDays} → ${request.maxDays! + 1})`
+                  : scenario === "flexibility"
+                    ? ` (±${nextFlex} ${text.days})`
+                    : ""}{" "}
+                <span aria-hidden="true">↗</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {changed && (
+          <p className={styles.message} role="status">
+            {text.changed}
+          </p>
+        )}
+        {!changed && state === "loading" && (
+          <p className={styles.message} role="status">
+            {text.loading}
+          </p>
+        )}
+        {!changed && state === "error" && (
+          <p className={styles.message} role="alert">
+            {text.error}{" "}
+            {selected && (
+              <button
+                type="button"
+                className={styles.retry}
+                onClick={() => void run(selected)}
+              >
+                {text.retry}
+              </button>
+            )}
+          </p>
+        )}
+        {!changed && preview && state === "idle" && (
+          <div className={styles.result} aria-live="polite">
+            <div>
+              <span>{text.summary}</span>
+              <p>
+                <strong>{search.results.strictCount}</strong>
+                <span aria-hidden="true"> → </span>
+                <span className={styles.srOnly}>
+                  {language === "vi" ? " thay đổi thành " : " changes to "}
+                </span>
+                <strong>{preview.results.strictCount}</strong>
+                <span className={styles.delta}>
+                  {delta > 0 ? "+" : ""}
+                  {delta}
+                </span>
+              </p>
+            </div>
             <button
               type="button"
-              key={scenario}
-              className={styles.choice}
-              aria-pressed={selected === scenario}
-              disabled={changed}
-              onClick={() => void run(scenario)}
+              className={styles.apply}
+              onClick={() => onApply(preview)}
             >
-              {text[scenario]}
-              {scenario === "duration"
-                ? ` (${request.maxDays} → ${request.maxDays! + 1})`
-                : scenario === "flexibility"
-                  ? ` (±${nextFlex} ${text.days})`
-                  : ""}{" "}
+              {text.apply}
               <span aria-hidden="true">↗</span>
             </button>
-          ))}
-        </div>
-      )}
-      {changed && (
-        <p className={styles.message} role="status">
-          {text.changed}
-        </p>
-      )}
-      {!changed && state === "loading" && (
-        <p className={styles.message} role="status">
-          {text.loading}
-        </p>
-      )}
-      {!changed && state === "error" && (
-        <p className={styles.message} role="alert">
-          {text.error}{" "}
-          {selected && (
-            <button
-              type="button"
-              className={styles.retry}
-              onClick={() => void run(selected)}
-            >
-              {text.retry}
-            </button>
-          )}
-        </p>
-      )}
-      {!changed && preview && state === "idle" && (
-        <div className={styles.result} aria-live="polite">
-          <div>
-            <span>{text.summary}</span>
-            <p>
-              <strong>{search.results.strictCount}</strong>
-              <span aria-hidden="true"> → </span>
-              <span className={styles.srOnly}>
-                {language === "vi" ? " thay đổi thành " : " changes to "}
-              </span>
-              <strong>{preview.results.strictCount}</strong>
-              <span className={styles.delta}>
-                {delta > 0 ? "+" : ""}
-                {delta}
-              </span>
-            </p>
+            {newlyEligible.length > 0 && (
+              <p className={styles.newTours}>
+                <strong>{text.newlyEligible}</strong>{" "}
+                {newlyEligible.map((tour) => tour.name).join(" · ")}
+              </p>
+            )}
           </div>
-          <button
-            type="button"
-            className={styles.apply}
-            onClick={() => onApply(preview)}
-          >
-            {text.apply}
-            <span aria-hidden="true">↗</span>
-          </button>
-          {newlyEligible.length > 0 && (
-            <p className={styles.newTours}>
-              <strong>{text.newlyEligible}</strong>{" "}
-              {newlyEligible.map((tour) => tour.name).join(" · ")}
-            </p>
-          )}
-        </div>
-      )}
-    </section>
+        )}
+      </div>
+    </details>
   );
 }
