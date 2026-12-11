@@ -61,3 +61,5 @@ npm run build
 ```
 
 The backend e2e suite needs a configured database with the catalog tables. `GET /api/catalog` exercises the database connection and returns the available options. Integration checks can use catalog fixtures in an isolated local database or a catalog read role on the shared project.
+
+To verify NestJS against the shared project, add its SSL-enabled connection string as `TOUR_ADVISOR_LIVE_DATABASE_URL` in the Git-ignored `backend/.env`. From `backend/`, run `npm run build` followed by `npm run test:live`. The smoke test uses the production application module to read the catalog, verify group pricing on recommendations, and fetch an itinerary.
