@@ -38,7 +38,6 @@ const VIETNAMESE: Record<string, string> = {
   "Could not load the exchange rate. Try again or choose VND.":
     "Không tải được tỷ giá. Hãy thử lại hoặc chọn VND.",
   "Estimated budget": "Ngân sách ước tính",
-  "Reference rate": "Tỷ giá tham khảo",
   "Enter a valid budget greater than zero.":
     "Hãy nhập ngân sách lớn hơn không.",
   "Trip length": "Thời gian chuyến đi",
@@ -208,7 +207,7 @@ function translateStatus(text: string, language: "en" | "vi"): string {
 
 type Scope = "domestic" | "international";
 type Profile = "balanced" | "economy" | "quality";
-type ExchangeRate = { rate: number; date: string; fetchedAt: number };
+type ExchangeRate = { rate: number; fetchedAt: number };
 type Place = { id: string; name: string; scopes: Scope[] };
 type Destination = Place & { parentId: string | null };
 type Catalog = { origins: Place[]; destinations: Destination[] };
@@ -580,7 +579,6 @@ export default function Finder() {
           throw new Error("Invalid exchange rate");
         setExchangeRate({
           rate: data.rate,
-          date: data.date,
           fetchedAt: Date.now(),
         });
         setRateState("idle");
@@ -986,66 +984,47 @@ export default function Finder() {
                     <option value="USD">USD $</option>
                   </select>
                 </div>
-                {budgetCurrency === "USD" && (
-                  <div className={styles.rate} role="status">
-                    {rateState === "loading" && t("Loading exchange rate…")}
-                    {rateState === "error" && (
-                      <>
-                        <span>
-                          {t(
-                            "Could not load the exchange rate. Try again or choose VND.",
-                          )}
-                        </span>{" "}
-                        <button
-                          type="button"
-                          className="text-button"
-                          onClick={() => {
-                            setSearchError("");
-                            setExchangeRate(null);
-                            setRateAttempt((attempt) => attempt + 1);
-                          }}
-                        >
-                          {t("Try again")}
-                        </button>
-                      </>
-                    )}
-                    {rateState === "idle" && exchangeRate && (
-                      <>
-                        {budget && (
+                {budgetCurrency === "USD" &&
+                  (rateState !== "idle" || (budget && exchangeRate)) && (
+                    <div className={styles.rate} role="status">
+                      {rateState === "loading" && t("Loading exchange rate…")}
+                      {rateState === "error" && (
+                        <>
                           <span>
-                            {t("Estimated budget")}:{" "}
-                            {new Intl.NumberFormat(
-                              language === "vi" ? "vi-VN" : "en-US",
-                              {
-                                style: "currency",
-                                currency: "VND",
-                                maximumFractionDigits: 0,
-                              },
-                            ).format(
-                              Math.round(Number(budget) * exchangeRate.rate),
-                            )}{" "}
-                            ·{" "}
-                          </span>
-                        )}
+                            {t(
+                              "Could not load the exchange rate. Try again or choose VND.",
+                            )}
+                          </span>{" "}
+                          <button
+                            type="button"
+                            className="text-button"
+                            onClick={() => {
+                              setSearchError("");
+                              setExchangeRate(null);
+                              setRateAttempt((attempt) => attempt + 1);
+                            }}
+                          >
+                            {t("Try again")}
+                          </button>
+                        </>
+                      )}
+                      {rateState === "idle" && exchangeRate && budget && (
                         <span>
-                          {t("Reference rate")}: 1 USD ={" "}
+                          {t("Estimated budget")}:{" "}
                           {new Intl.NumberFormat(
                             language === "vi" ? "vi-VN" : "en-US",
-                            { maximumFractionDigits: 2 },
-                          ).format(exchangeRate.rate)}{" "}
-                          VND · {exchangeRate.date} ·{" "}
-                          <a
-                            href="https://frankfurter.dev/"
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            Frankfurter
-                          </a>
+                            {
+                              style: "currency",
+                              currency: "VND",
+                              maximumFractionDigits: 0,
+                            },
+                          ).format(
+                            Math.round(Number(budget) * exchangeRate.rate),
+                          )}
                         </span>
-                      </>
-                    )}
-                  </div>
-                )}
+                      )}
+                    </div>
+                  )}
               </div>
               <fieldset className="field-group">
                 <legend>{t("Trip length")}</legend>

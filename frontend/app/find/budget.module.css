@@ -26,10 +26,6 @@
   margin-top: 8px;
 }
 
-.rate a {
-  text-underline-offset: 2px;
-}
-
 :global(html[data-theme="dark"]) .required {
   color: #ffc78c;
 }
