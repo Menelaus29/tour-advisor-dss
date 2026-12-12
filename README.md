@@ -8,7 +8,7 @@ Use the Node.js version in `.nvmrc`. The app runs Next.js on port 3000 and NestJ
 
 Copy `backend/.env.example` to `backend/.env`, then choose a PostgreSQL source.
 
-- For the shared catalog, set `DATABASE_URL` in the Git-ignored `backend/.env` to the SSL-enabled Session pooler URL from the Supabase dashboard for project `ipfswkmmxoiakzvcpayr`. Use a database role that can read the catalog tables. The shared database already has the tables and data. [Supabase project](https://supabase.com/dashboard/project/ipfswkmmxoiakzvcpayr)
+- For the shared catalog, set `DATABASE_URL` in the Git-ignored `backend/.env` to the Session pooler URL from the Supabase dashboard for project `ipfswkmmxoiakzvcpayr`. Use the `postgres` database and a role that can read the catalog tables. Add `sslmode=verify-full&sslrootcert=certs/prod-ca-2021.crt` as query parameters. Run the backend from `backend/` so the driver can find the bundled public Supabase CA. The shared database already has the tables and data. [Supabase project](https://supabase.com/dashboard/project/ipfswkmmxoiakzvcpayr) · [Supabase TLS setup](https://supabase.com/docs/guides/database/psql#connecting-with-ssl)
 - For local development, run `docker compose up -d` in the repo root and keep the default local URL. Run `npx prisma migrate deploy` from `backend/` after installing its dependencies. The migrations create an empty catalog. Load a normalized catalog export to try searches locally.
 
 Start the backend in one terminal.
@@ -64,13 +64,13 @@ npm run build
 
 The backend e2e suite needs a configured database with the catalog tables. `GET /api/catalog` exercises the database connection and returns the available options. Integration checks can use catalog fixtures in an isolated local database or a catalog read role on the shared project.
 
-To verify NestJS against the shared project, add its SSL-enabled connection string as `TOUR_ADVISOR_LIVE_DATABASE_URL` in the Git-ignored `backend/.env`. From `backend/`, run `npm run build` followed by `npm run test:live`. The smoke test uses the production application module to read the catalog, verify group pricing on recommendations, and fetch an itinerary.
+To verify NestJS against the shared project, set `TOUR_ADVISOR_LIVE_DATABASE_URL` in the Git-ignored `backend/.env` to the same Session pooler URL, including the CA path. From `backend/`, run `npm run build` followed by `npm run test:live`. The smoke test enforces full server certificate verification and uses the production application module to read the catalog, verify group pricing on recommendations, and fetch an itinerary.
 
 ## Free hosting for a course demo
 
 Use **Vercel Hobby for Next.js**, **Render Free for NestJS**, and the existing Supabase project for PostgreSQL. Vercel Hobby is restricted to personal, noncommercial use. Render Free web services spin down after 15 minutes without traffic and can take about a minute to restart. [Vercel Hobby](https://vercel.com/docs/plans/hobby) · [Render Free](https://render.com/docs/free)
 
-1. Create a Render Free Web Service with `backend` as its root. Set the build command to `npm ci && npx prisma generate && npm run build`, the start command to `npm run start:prod`, and the runtime to the Node version in `.nvmrc`. Set the live, SSL-enabled `DATABASE_URL` in Render's environment once the database admin provides it.
+1. Create a Render Free Web Service with `backend` as its root. Set the build command to `npm ci && npx prisma generate && npm run build`, the start command to `npm run start:prod`, and the runtime to the Node version in `.nvmrc`. Set `DATABASE_URL` in Render's environment to the Session pooler URL for a dedicated catalog read role, including the SSL parameters above.
 2. Import the repo into Vercel and select `frontend` as the root with the Next.js preset. Set `BACKEND_URL` to the Render service's HTTPS URL. The frontend routes browser requests to `/api` through the existing Next.js rewrite. [Vercel monorepo setup](https://vercel.com/docs/monorepos)
 
 **Netlify Free** can host the frontend with the same backend. It supports Next.js rewrites and image optimization, and its free plan has a shared 300-credit monthly limit. **Vercel also supports NestJS functions** if you prefer both apps on one platform. That option needs a separate test of the backend build and database connection pooling in the function runtime. [Netlify Next.js support](https://docs.netlify.com/build/frameworks/framework-setup-guides/nextjs/overview/) · [Netlify pricing](https://www.netlify.com/pricing/) · [NestJS on Vercel](https://vercel.com/docs/frameworks/backend/nestjs)
