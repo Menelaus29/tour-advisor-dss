@@ -37,17 +37,59 @@ Open the [Tour Advisor landing page](http://localhost:3000) or go straight to th
 | `POST` | `/api/recommendations` | Rank up to ten tours and explain individual matches |
 | `GET` | `/api/tours/:id` | Day-by-day itinerary for an active tour |
 
-## Recommendation model
+## Ranking algorithm
 
-The model implements Chapter III of the Group 03 report. PostgreSQL finds active candidates within the possible scope, origin, destination, and budget limits. The engine enforces the original request, expands fixed and recurring weekday departures, and relaxes date, budget, duration, and destination constraints in that order if fewer than five tours qualify. Group prices use the tour-level adult price and the report's age multipliers. For date searches, a departure with explicit origins must serve the selected origin.
+### Build the candidate set
 
-Before filtering by duration, the app corrects two catalog entries whose provider listings describe a one-day trip. Other explicit conflicts between the title and the catalog duration are marked for confirmation and excluded from searches with a trip-length filter. This check runs as the app reads the catalog. [INTOUR listing](https://intour.com.vn/tour-du-lich-long-hai/tour-du-lich-long-hai-1-ngay.html) · [Vietourist listing](https://www.vietourist.com.vn/vn/tour/du-lich-vung-tau/tour-vt-964.html)
+PostgreSQL selects active tours with an adult price and filters by domestic or international scope and departure point. When the search includes destinations or a budget, the query allows enough room for the later relaxation steps. The [recommendation engine](backend/src/recommendations/engine/index.ts) then applies the traveler's original filters.
 
-The Balanced, Economy, and Quality AHP profiles weight destination, price, duration, date, and rating. Ratings use Bayesian adjustment from the latest catalog reviews. Fixed-anchor TOPSIS ranks the eligible tours within each destination and relaxation tier. Displayed match scores should be interpreted within their tier. The implementation follows Chapter III's deterministic tie-breaks. The report overview mentions provider diversification without defining how it changes those rankings. Provider names, descriptions, and itineraries retain the language of the catalog records.
+- **Destinations.** Each listed stop also covers its ancestors in the destination hierarchy. If the traveler selects a destination and one of its ancestors, the engine counts the more specific selection once. A tour must cover at least one selected destination, or all of them when **Require all selected destinations** is enabled.
+- **Budget.** The estimated group price is `adult price × (adults + 0.5 × children)`. Infants contribute zero to the estimate. For example, two adults, one child, and one infant count as 2.5 adult fares. The engine compares the total with the group budget in VND.
+- **Trip length.** The engine checks the number of days against the selected range. The catalog loader corrects two provider-verified one-day tours and flags other explicit duration conflicts for confirmation. Tours with an unresolved or missing duration are excluded when a trip-length filter applies. [Catalog duration rules](backend/src/recommendations/catalog-duration.ts)
+- **Departure.** The engine evaluates fixed dates and expands recurring weekdays within their active date ranges. It considers departures from today onward in Vietnam time and checks any departure-specific origins against the traveler’s origin. For a preferred date, it picks the closest eligible departure and breaks ties in favor of the earlier one. For a month, it picks the first eligible departure in that month.
+
+### Broaden a search with fewer than five matches
+
+The engine keeps every tour that meets the original filters. It tries the following steps in order to add more tours.
+
+1. For a preferred date, expand the window to ±3, ±7, ±15, then ±30 days, skipping windows the traveler has already allowed. Month searches stay within the selected month.
+2. Raise the group budget to 110%, then 120% of the original amount.
+3. Extend the duration range by one day on each side, with a minimum of one day.
+4. Broaden selected destinations to their nearest province or region when the catalog has one.
+
+The steps build on each other. The engine stops broadening as soon as it has at least five matches or has used every applicable step. It marks newly admitted tours as adjusted and explains which original filters they exceeded.
+
+### Calculate the fit score
+
+The Analytic Hierarchy Process (AHP) derives weights from the selected profile’s pairwise comparison matrix. It takes the geometric mean of each row and normalizes the weights to sum to 1. The table shows the base weights rounded to one decimal place.
+
+| Profile | Destination | Price | Duration | Departure date | Rating |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Balanced | 33.3% | 33.3% | 11.1% | 11.1% | 11.1% |
+| Economy | 16.8% | 51.8% | 11.5% | 10.0% | 10.0% |
+| Quality | 22.0% | 17.2% | 8.2% | 8.2% | 44.3% |
+
+The engine scores applicable criteria against the original preferences, even for tours admitted after broadening.
+
+| Criterion | Score between 0 and 1 |
+| --- | --- |
+| Destination | The fraction of selected destinations the tour covers. |
+| Price | The fraction of the group budget left over. A tour at or above budget scores 0 on price. |
+| Duration | A Gaussian score centered on the midpoint of the selected range. Its width is half the range, with a minimum of one day. |
+| Departure date | A departure in the selected month scores 1. For a preferred date with flexibility, the score is `max(0.1, 1 − 0.3 × days from preferred date / flexibility in days)`. With zero flexibility, the preferred date scores 1 and an alternate date scores 0.1. |
+| Rating | The latest catalog rating on a five-point scale, adjusted toward the mean across active rated tours, then divided by 5. The catalog mean carries the weight of the median review count, so tours with more reviews stay closer to their own rating. Unrated tours use the catalog mean when it is available. |
+
+The engine redistributes the weights of unavailable criteria proportionally among the criteria it can score. Fixed-anchor TOPSIS multiplies each criterion score by that adjusted weight and finds the Euclidean distances from the ideal and worst vectors. The ideal vector uses the adjusted weights and the worst vector uses zeros. The fit score is `distance from worst / (distance from best + distance from worst)`. The frontend displays `round(100 × score)` out of 100. It omits the score when there are no applicable criteria.
+
+### Order and explain the results
+
+Tours that meet the original filters appear before tours admitted by broadening. Within each of those groups, tours covering all selected destinations come first. Within each resulting group, the engine sorts by fit score descending, review count descending, adult price ascending, then tour ID ascending in numeric order. Compare displayed fit scores within the same group.
+
+The API returns up to ten tours with matched and missing destinations, relaxation reasons, and the two criteria with the largest weighted contributions. It also returns the number of tours that met the original filters and the total after relaxation. The finder’s **What if?** preview reruns the same algorithm with one changed preference and compares the counts that qualify before any relaxation.
 
 ## Database and checks
 
-The local migrations capture the report's catalog tables and constraints. Keep migration and reset commands pointed at the local development database. The populated shared project has its own schema history and requires a separately reviewed baseline before adopting Prisma migrations there.
+The local migrations define the tour catalog tables and constraints. Keep migration and reset commands pointed at the local development database. The populated shared project has its own schema history and requires a separately reviewed baseline before adopting Prisma migrations there.
 
 ```sh
 # In backend/
@@ -65,12 +107,3 @@ npm run build
 The backend e2e suite needs a configured database with the catalog tables. `GET /api/catalog` exercises the database connection and returns the available options. Integration checks can use catalog fixtures in an isolated local database or a catalog read role on the shared project.
 
 To verify NestJS against the shared project, set `TOUR_ADVISOR_LIVE_DATABASE_URL` in the Git-ignored `backend/.env` to the same Session pooler URL, including the CA path. From `backend/`, run `npm run build` followed by `npm run test:live`. The smoke test enforces full server certificate verification and uses the production application module to read the catalog, verify group pricing on recommendations, and fetch an itinerary.
-
-## Free hosting for a course demo
-
-Use **Vercel Hobby for Next.js**, **Render Free for NestJS**, and the existing Supabase project for PostgreSQL. Vercel Hobby is restricted to personal, noncommercial use. Render Free web services spin down after 15 minutes without traffic and can take about a minute to restart. [Vercel Hobby](https://vercel.com/docs/plans/hobby) · [Render Free](https://render.com/docs/free)
-
-1. Create a Render Free Web Service with `backend` as its root. Set the build command to `npm ci && npx prisma generate && npm run build`, the start command to `npm run start:prod`, and the runtime to the Node version in `.nvmrc`. Set `DATABASE_URL` in Render's environment to the Session pooler URL for a dedicated catalog read role, including the SSL parameters above.
-2. Import the repo into Vercel and select `frontend` as the root with the Next.js preset. Set `BACKEND_URL` to the Render service's HTTPS URL. The frontend routes browser requests to `/api` through the existing Next.js rewrite. [Vercel monorepo setup](https://vercel.com/docs/monorepos)
-
-**Netlify Free** can host the frontend with the same backend. It supports Next.js rewrites and image optimization, and its free plan has a shared 300-credit monthly limit. **Vercel also supports NestJS functions** if you prefer both apps on one platform. That option needs a separate test of the backend build and database connection pooling in the function runtime. [Netlify Next.js support](https://docs.netlify.com/build/frameworks/framework-setup-guides/nextjs/overview/) · [Netlify pricing](https://www.netlify.com/pricing/) · [NestJS on Vercel](https://vercel.com/docs/frameworks/backend/nestjs)
