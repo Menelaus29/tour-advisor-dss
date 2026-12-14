@@ -76,6 +76,11 @@ const VIETNAMESE: Record<string, string> = {
   "Add a group budget to include price in the ranking.":
     "Nhập ngân sách cả đoàn để tính đến giá khi xếp hạng.",
   "Your recommendations": "Tour được gợi ý",
+  "Tours per page": "Tour mỗi trang",
+  "Tour result pages": "Trang kết quả tour",
+  Previous: "Trước",
+  Next: "Sau",
+  Page: "Trang",
   "Your shortlist will appear here": "Các tour phù hợp sẽ hiện ở đây",
   "Finding your tours": "Đang tìm tour",
   "Comparing the options against your preferences.":
@@ -314,6 +319,8 @@ const resultGroups = [
     partial: true,
   },
 ] as const;
+
+const pageSizes = [5, 10, 15];
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init);
@@ -606,7 +613,14 @@ export default function Finder() {
   const [loading, setLoading] = useState(false);
   const [searchError, setSearchError] = useState("");
   const [status, setStatus] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const results = completedSearch?.results ?? null;
+  const tourCount = results?.results.length ?? 0;
+  const pageCount = Math.ceil(tourCount / pageSize);
+  const pageStart = (page - 1) * pageSize;
+  const pageEnd = Math.min(pageStart + pageSize, tourCount);
+  const visibleTours = results?.results.slice(pageStart, pageEnd) ?? [];
   const searchedBudget = completedSearch?.request.budget ?? null;
   const searchChanged =
     completedSearch?.revision !== revision && !!completedSearch;
@@ -765,6 +779,12 @@ export default function Finder() {
     });
   }
 
+  function changePage(nextPage: number) {
+    if (page === nextPage) return;
+    setPage(nextPage);
+    showResults();
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (loading) return;
@@ -827,6 +847,7 @@ export default function Finder() {
         body: JSON.stringify(request),
         signal: AbortSignal.timeout(55_000),
       });
+      setPage(1);
       setCompletedSearch({
         request,
         results: value,
@@ -866,6 +887,7 @@ export default function Finder() {
       setBudget(preview.budgetInput);
     revisionRef.current += 1;
     setRevision(revisionRef.current);
+    setPage(1);
     setCompletedSearch({
       ...completedSearch,
       request: preview.request,
@@ -1372,20 +1394,31 @@ export default function Finder() {
                 <h2 id="results-heading" tabIndex={-1}>
                   {t("Your recommendations")}
                 </h2>
-                {results && (
-                  <p>
+                {!loading && tourCount > 0 && (
+                  <p aria-live="polite">
                     {language === "vi"
-                      ? `Tìm thấy ${results.totalCount} tour`
-                      : `${results.totalCount} ${results.totalCount === 1 ? "tour" : "tours"} found`}
+                      ? `Hiển thị ${pageStart + 1}–${pageEnd} trên ${tourCount} tour`
+                      : `Showing ${pageStart + 1}–${pageEnd} of ${tourCount} ${tourCount === 1 ? "tour" : "tours"}`}
                   </p>
                 )}
               </div>
-              {results && results.totalCount > results.results.length && (
-                <span className="result-count">
-                  {language === "vi"
-                    ? `Hiển thị ${results.results.length}`
-                    : `${results.results.length} shown`}
-                </span>
+              {!loading && tourCount > 0 && (
+                <label className="results-page-size">
+                  {t("Tours per page")}
+                  <select
+                    value={pageSize}
+                    onChange={(event) => {
+                      setPageSize(Number(event.target.value));
+                      setPage(1);
+                    }}
+                  >
+                    {pageSizes.map((size) => (
+                      <option key={size} value={size}>
+                        {size}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               )}
             </div>
             <div className="sr-only" role="status" aria-live="polite">
@@ -1508,7 +1541,7 @@ export default function Finder() {
                   </p>
                 </details>
                 {resultGroups.map(({ title, relaxed, partial }) => {
-                  const tours = results.results.filter(
+                  const tours = visibleTours.filter(
                     (tour) =>
                       tour.relaxed === relaxed &&
                       tour.missingDestinations.length > 0 === partial,
@@ -1534,6 +1567,41 @@ export default function Finder() {
                     )
                   );
                 })}
+                {pageCount > 1 && (
+                  <nav
+                    className="results-pagination"
+                    aria-label={t("Tour result pages")}
+                  >
+                    <button
+                      type="button"
+                      disabled={page === 1}
+                      onClick={() => changePage(page - 1)}
+                    >
+                      {t("Previous")}
+                    </button>
+                    {Array.from({ length: pageCount }, (_, index) => {
+                      const pageNumber = index + 1;
+                      return (
+                        <button
+                          key={pageNumber}
+                          type="button"
+                          aria-label={`${t("Page")} ${pageNumber}`}
+                          aria-current={pageNumber === page ? "page" : undefined}
+                          onClick={() => changePage(pageNumber)}
+                        >
+                          {pageNumber}
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      disabled={page === pageCount}
+                      onClick={() => changePage(page + 1)}
+                    >
+                      {t("Next")}
+                    </button>
+                  </nav>
+                )}
               </>
             )}
           </section>

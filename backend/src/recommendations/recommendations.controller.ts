@@ -21,8 +21,16 @@ export class RecommendationsController {
 
   @Post('recommendations')
   @HttpCode(HttpStatus.OK)
-  recommend(@Body() body: unknown, @Query('include') include?: string) {
-    return this.recommendations.recommend(body, include === 'strict-matches');
+  recommend(
+    @Body() body: unknown,
+    @Query('include') include?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.recommendations.recommend(
+      body,
+      include === 'strict-matches',
+      limit === 'all',
+    );
   }
 
   @Get('tours/:id')

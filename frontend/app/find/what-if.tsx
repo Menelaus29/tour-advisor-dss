@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import styles from "./what-if.module.css";
 
-export const recommendationPath = "/api/recommendations?include=strict-matches";
+export const recommendationPath =
+  "/api/recommendations?include=strict-matches&limit=all";
 
 export type SearchRequest = {
   scope: "domestic" | "international";

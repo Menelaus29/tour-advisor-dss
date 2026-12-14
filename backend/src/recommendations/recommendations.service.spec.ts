@@ -9,12 +9,14 @@ function serviceWithCatalog(
     duration_days?: number;
     duration_nights?: number;
   } = {},
+  tourCount = 1,
 ) {
+  const tourIds = Array.from({ length: tourCount }, (_, index) => index + 1);
   const query = vi
     .fn()
-    .mockResolvedValueOnce([
-      {
-        tour_id: 1,
+    .mockResolvedValueOnce(
+      tourIds.map((id) => ({
+        tour_id: id,
         name: 'Coastal tour',
         tour_scope: 'domestic',
         is_active: true,
@@ -29,8 +31,8 @@ function serviceWithCatalog(
         rating_count: 20,
         rating_scale: 5,
         ...tour,
-      },
-    ])
+      })),
+    )
     .mockResolvedValueOnce([
       {
         destination_id: 10,
@@ -41,7 +43,9 @@ function serviceWithCatalog(
       { destination_id: 11, name: 'City', parent_id: 10, level: 'city' },
     ])
     .mockResolvedValueOnce([{ tour_id: 1, destination_id: 11 }])
-    .mockResolvedValueOnce([{ tour_id: 1, departure_location: 'Hà Nội' }])
+    .mockResolvedValueOnce(
+      tourIds.map((id) => ({ tour_id: id, departure_location: 'Hà Nội' })),
+    )
     .mockResolvedValueOnce([])
     .mockResolvedValueOnce([
       { ancestor_id: 10, descendant_id: 11 },
@@ -97,6 +101,24 @@ describe('RecommendationsService', () => {
       matchedDestinations: ['Province'],
       relaxed: false,
     });
+  });
+
+  it('returns every ranked match on request and keeps the default shortlist', async () => {
+    const request = { scope: 'domestic', origin: 'Hà Nội' };
+    const shortlist = await serviceWithCatalog({}, 17).service.recommend(request);
+    const full = await serviceWithCatalog({}, 17).service.recommend(
+      request,
+      true,
+      true,
+    );
+
+    expect(shortlist.totalCount).toBe(17);
+    expect(shortlist.results).toHaveLength(10);
+    expect(full.results.map(({ id }) => id)).toEqual(
+      Array.from({ length: 17 }, (_, index) => String(index + 1)),
+    );
+    expect(full.results.slice(0, 10)).toEqual(shortlist.results);
+    expect(full.strictMatches).toHaveLength(17);
   });
 
   it('uses the verified length of a misclassified day tour for duration searches', async () => {

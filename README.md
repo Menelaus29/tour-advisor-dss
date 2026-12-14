@@ -34,7 +34,7 @@ Open the [Tour Advisor landing page](http://localhost:3000) or go straight to th
 |---|---|---|
 | `GET` | `/` | Backend health message |
 | `GET` | `/api/catalog` | Searchable departure points and hierarchical destinations by scope |
-| `POST` | `/api/recommendations` | Rank up to ten tours and explain individual matches |
+| `POST` | `/api/recommendations` | Rank tours and explain individual matches, with ten results by default or all results with `?limit=all` |
 | `GET` | `/api/tours/:id` | Day-by-day itinerary for an active tour |
 
 ## Ranking algorithm
@@ -85,7 +85,7 @@ The engine redistributes the weights of unavailable criteria proportionally amon
 
 Tours that meet the original filters appear before tours admitted by broadening. Within each of those groups, tours covering all selected destinations come first. Within each resulting group, the engine sorts by fit score descending, review count descending, adult price ascending, then tour ID ascending in numeric order. Compare displayed fit scores within the same group.
 
-The API returns up to ten tours with matched and missing destinations, relaxation reasons, and the two criteria with the largest weighted contributions. It also returns the number of tours that met the original filters and the total after relaxation. The finder’s **What if?** preview reruns the same algorithm with one changed preference and compares the counts that qualify before any relaxation.
+The API returns ranked tours with matched and missing destinations, relaxation reasons, and the two criteria with the largest weighted contributions. It also returns the number of tours that met the original filters and the total after relaxation. The finder displays all results in pages of 5, 10, or 15. Its **What if?** preview reruns the same algorithm with one changed preference and compares the counts that qualify before any relaxation.
 
 ## Database and checks
 

@@ -415,7 +415,11 @@ export class RecommendationsService {
     };
   }
 
-  async recommend(body: unknown, includeStrictMatches = false) {
+  async recommend(
+    body: unknown,
+    includeStrictMatches = false,
+    includeAllResults = false,
+  ) {
     const request = parseRequest(body);
     const catalog = await this.loadCatalog(request);
     if (
@@ -429,6 +433,7 @@ export class RecommendationsService {
     return recommendTours(request, catalog, {
       today: currentDateInVietnam(),
       includeStrictMatches,
+      limit: includeAllResults ? catalog.tours.length : undefined,
     });
   }
 
